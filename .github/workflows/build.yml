@@ -18,7 +18,7 @@ jobs:
           channel: stable
       - name: Create Android project files
         run: |
-          flutter create --org in.krsnasakti --project-name dmp --platforms=android "$RUNNER_TEMP/dmpapp"
+          flutter create --org app.krsnasakti --project-name dmp --platforms=android "$RUNNER_TEMP/dmpapp"
           cp -r "$RUNNER_TEMP/dmpapp/android" android
       - name: Adjust Android settings
         run: |
@@ -30,6 +30,12 @@ jobs:
               sed -i -E 's/minSdk(Version)?[[:space:]]*=[[:space:]]*flutter\.minSdkVersion/minSdk = 23/; s/minSdkVersion[[:space:]]+flutter\.minSdkVersion/minSdkVersion 23/' "$f"
             fi
           done
+          for f in android/app/build.gradle android/app/build.gradle.kts; do
+            if [ -f "$f" ]; then
+              sed -i -E 's/(applicationId(\s*=)?\s*)"app\.krsnasakti\.dmp"/\1"in.krsnasakti.dmp"/' "$f"
+            fi
+          done
+          grep -n "applicationId\|namespace" android/app/build.gradle* || true
           grep -n "minSdk" android/app/build.gradle* || true
       - name: Use the test signing key
         run: |
