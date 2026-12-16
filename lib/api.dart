@@ -54,6 +54,11 @@ class Api {
   static Future<Map<String, dynamic>> join(int id) => _call('POST', '/api/programs/$id/join');
   static Future<Map<String, dynamic>> schedule(int id, String from, String to) =>
       _call('GET', '/api/programs/$id/schedule?from=$from&to=$to');
+  static Future<Map<String, dynamic>> requests(int id) => _call('GET', '/api/programs/$id/requests');
+  static Future<Map<String, dynamic>> decide(int id, int userId, String decision) =>
+      _call('POST', '/api/programs/$id/requests/$userId', body: {'decision': decision});
+  static Future<Map<String, dynamic>> saveSchedule(int id, String date, List<Map<String, dynamic>> items) =>
+      _call('PUT', '/api/programs/$id/schedule/$date', body: {'items': items});
   static Future<Map<String, dynamic>> deleteAccount() => _call('DELETE', '/api/me');
 }
 

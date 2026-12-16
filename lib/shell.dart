@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import 'api.dart';
 import 'main.dart';
+import 'manage.dart';
 
 // The main app: five tabs at the bottom, as in the approved design.
 class Shell extends StatefulWidget {
@@ -21,7 +22,7 @@ class _ShellState extends State<Shell> {
     final programs = (widget.data['programs'] as List).cast<Map<String, dynamic>>();
     final pages = <Widget>[
       HomeTab(user: user, programs: programs, goPrograms: () => setState(() => index = 1)),
-      ProgramsTab(onChanged: widget.reload),
+      ProgramsTab(onChanged: widget.reload, isSuper: widget.data['is_super_admin'] == true),
       const ComingSoon('My Sadhana', 'Your streak, minutes and weekly chart will appear here once Zoom attendance is added.'),
       const ComingSoon('Leaderboard', 'Weekly rankings will appear here once attendance is added.'),
       ProfileScreen(user: user, first: false, onSaved: widget.reload),
@@ -160,7 +161,8 @@ class ScheduleRow extends StatelessWidget {
 // ---------- Programs ----------
 class ProgramsTab extends StatefulWidget {
   final VoidCallback onChanged;
-  const ProgramsTab({super.key, required this.onChanged});
+  final bool isSuper;
+  const ProgramsTab({super.key, required this.onChanged, required this.isSuper});
   @override
   State<ProgramsTab> createState() => _ProgramsTabState();
 }
@@ -212,9 +214,10 @@ class _ProgramsTabState extends State<ProgramsTab> {
   Widget _action(Map<String, dynamic> p) {
     final status = p['status'];
     final id = p['id'] as int;
-    if (status == 'approved') {
+    if (status == 'approved' || widget.isSuper) {
+      final canManage = widget.isSuper || p['role'] == 'manager';
       return FilledButton(
-        onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => ProgramPage(id: id, name: p['name'].toString()))),
+        onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => ProgramPage(id: id, name: p['name'].toString(), canManage: canManage))),
         child: const Text('Open'),
       );
     }
@@ -231,7 +234,8 @@ class _ProgramsTabState extends State<ProgramsTab> {
 class ProgramPage extends StatelessWidget {
   final int id;
   final String name;
-  const ProgramPage({super.key, required this.id, required this.name});
+  final bool canManage;
+  const ProgramPage({super.key, required this.id, required this.name, this.canManage = false});
 
   @override
   Widget build(BuildContext context) {
@@ -246,6 +250,20 @@ class ProgramPage extends StatelessWidget {
           if (s.hasError) return Center(child: Text('${s.error}'));
           final items = (s.data!['items'] as List).cast<Map<String, dynamic>>();
           return ListView(padding: const EdgeInsets.all(20), children: [
+            if (canManage)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 14),
+                child: Wrap(spacing: 10, children: [
+                  OutlinedButton(
+                    onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => ScheduleEditor(programId: id, name: name))),
+                    child: const Text('Set schedule'),
+                  ),
+                  OutlinedButton(
+                    onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => RequestsScreen(programId: id, name: name))),
+                    child: const Text('Join requests'),
+                  ),
+                ]),
+              ),
             const Text('Next 7 days', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700)),
             const SizedBox(height: 8),
             for (final d in days)
