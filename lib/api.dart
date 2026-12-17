@@ -61,6 +61,28 @@ class Api {
       _call('PUT', '/api/programs/$id/schedule/$date', body: {'items': items});
   static Future<Map<String, dynamic>> invite(String phone) => _call('POST', '/api/invites', body: {'phone': phone});
   static Future<Map<String, dynamic>> invites() => _call('GET', '/api/invites');
+  static Future<Map<String, dynamic>> courses(int pid) => _call('GET', '/api/programs/$pid/courses');
+  static Future<Map<String, dynamic>> addCourse(int pid, String title) => _call('POST', '/api/programs/$pid/courses', body: {'title': title});
+  static Future<Map<String, dynamic>> deleteCourse(int id) => _call('DELETE', '/api/courses/$id');
+  static Future<Map<String, dynamic>> recordings(int cid) => _call('GET', '/api/courses/$cid/recordings');
+  static Future<Map<String, dynamic>> addRecording(int cid, Map<String, dynamic> b) => _call('POST', '/api/courses/$cid/recordings', body: b);
+  static Future<Map<String, dynamic>> deleteRecording(int id) => _call('DELETE', '/api/recordings/$id');
+  static Future<Map<String, dynamic>> materials(int cid) => _call('GET', '/api/courses/$cid/materials');
+  static Future<Map<String, dynamic>> addMaterial(int cid, Map<String, dynamic> b) => _call('POST', '/api/courses/$cid/materials', body: b);
+  static Future<Map<String, dynamic>> deleteMaterial(int id) => _call('DELETE', '/api/materials/$id');
+  static Future<Map<String, dynamic>> participants(int pid) => _call('GET', '/api/programs/$pid/participants');
+  static Future<Map<String, dynamic>> setRole(int pid, int userId, String role) =>
+      _call('POST', '/api/programs/$pid/roles', body: {'user_id': userId, 'role': role});
+  static Future<Map<String, dynamic>> notifications() => _call('GET', '/api/notifications');
+  static Future<Map<String, dynamic>> markRead(int id) => _call('POST', '/api/notifications/$id/read');
+  static Future<Map<String, dynamic>> sentNotifications() => _call('GET', '/api/notifications/sent');
+  static Future<Map<String, dynamic>> sendNotification(Map<String, dynamic> b) => _call('POST', '/api/notifications', body: b);
+  static Future<Map<String, dynamic>> registerToken(String token) => _call('PUT', '/api/me/token', body: {'token': token});
+  static Future<Map<String, dynamic>> celebrations() => _call('GET', '/api/today-celebrations');
+  static Future<Map<String, dynamic>> mySessions() => _call('GET', '/api/my-sessions');
+  static Future<Map<String, dynamic>> preachers() => _call('GET', '/api/preachers');
+  static Future<Map<String, dynamic>> addPreacher(String email, String name) => _call('POST', '/api/preachers', body: {'email': email, 'name': name});
+  static Future<Map<String, dynamic>> removePreacher(String email) => _call('DELETE', '/api/preachers/${Uri.encodeComponent(email)}');
   static Future<Map<String, dynamic>> deleteAccount() => _call('DELETE', '/api/me');
 }
 

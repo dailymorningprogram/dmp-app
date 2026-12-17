@@ -6,7 +6,7 @@ import 'countries.dart';
 import 'main.dart';
 
 // Put the app download link here once there is one (Play Store link).
-const appLink = '';
+const appLink = 'https://dmp.krsnasakti.in/join';
 
 class InviteScreen extends StatefulWidget {
   final String myName;

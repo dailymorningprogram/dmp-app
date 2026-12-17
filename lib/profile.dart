@@ -5,8 +5,11 @@ import 'package:image_picker/image_picker.dart';
 
 import 'api.dart';
 import 'countries.dart';
+import 'i18n.dart';
 import 'invite.dart';
 import 'main.dart';
+import 'manage.dart';
+import 'ui.dart';
 
 const occupations = ['Student', 'Employed', 'Self employed', 'Homemaker', 'Retired', 'Other'];
 const genders = ['Male', 'Female'];
@@ -18,6 +21,7 @@ class ProfileScreen extends StatefulWidget {
   final VoidCallback onSaved;
   final List<Map<String, dynamic>> programs;
   final bool isSuper;
+  final VoidCallback? onSkip;
   const ProfileScreen({
     super.key,
     required this.user,
@@ -25,6 +29,7 @@ class ProfileScreen extends StatefulWidget {
     required this.onSaved,
     this.programs = const [],
     this.isSuper = false,
+    this.onSkip,
   });
   @override
   State<ProfileScreen> createState() => _ProfileScreenState();
@@ -102,9 +107,13 @@ class _ProfileScreenState extends State<ProfileScreen> {
       final f = await ImagePicker().pickImage(source: source, maxWidth: 400, maxHeight: 400, imageQuality: 70);
       if (f == null) return;
       final bytes = await f.readAsBytes();
-      setState(() => photoData = base64Encode(bytes));
+      final data = base64Encode(bytes);
+      setState(() => photoData = data);
+      // Save the photo straight away, so it is not lost if the form is not submitted.
+      await Api.saveProfile({'photo_data': data});
+      if (mounted) msg('Photo saved.');
     } catch (e) {
-      msg('Could not get the photo. Please try again.');
+      msg('Could not save the photo: $e');
     }
   }
 
@@ -239,16 +248,17 @@ class _ProfileScreenState extends State<ProfileScreen> {
     );
   }
 
-  String get roleText {
-    final parts = <String>[];
-    if (widget.isSuper) parts.add('Super Admin');
+  List<String> get roleLines {
+    final lines = <String>[];
+    if (widget.isSuper) lines.add(t('Super Admin'));
+    if (isPreacher) lines.add(t('Preacher'));
     for (final p in widget.programs) {
       if (p['status'] != 'approved') continue;
       final r = p['role'];
-      final label = r == 'manager' ? 'Program Manager' : r == 'caretaker' ? 'Caretaker' : 'Devotee';
-      parts.add('$label (${p['name']})');
+      final label = r == 'manager' ? 'Program Manager' : r == 'caretaker' ? 'Caretaker' : 'Learner';
+      lines.add('${t(label)} · ${p['name']}');
     }
-    return parts.isEmpty ? 'Devotee' : parts.join(', ');
+    return lines.isEmpty ? [t('Learner')] : lines;
   }
 
   @override
@@ -256,9 +266,11 @@ class _ProfileScreenState extends State<ProfileScreen> {
     final p = photo;
     final invitedBy = _s('invited_by_name');
     final body = ListView(padding: const EdgeInsets.all(20), children: [
-      Text(widget.first ? 'Welcome! Please complete your profile' : 'My profile', style: const TextStyle(fontSize: 24, color: navy)),
+      widget.first
+          ? Text(t('Welcome! Please complete your profile'), style: heading(22))
+          : TabHeader(t('My profile'), size: 24),
       const SizedBox(height: 4),
-      const Text('Fields marked * are required.', style: TextStyle(color: muted)),
+      Text(t('Fields marked * are required.'), style: const TextStyle(color: muted, fontSize: 14)),
       const SizedBox(height: 16),
       Center(
         child: Column(children: [
@@ -271,7 +283,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 : null,
           ),
           const SizedBox(height: 8),
-          OutlinedButton(onPressed: photoMenu, child: const Text('Change photo')),
+          OutlinedButton(onPressed: photoMenu, child: Text(t('Change photo'))),
           if (invitedBy.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 6), child: Text('Invited by: $invitedBy', style: const TextStyle(color: muted))),
         ]),
       ),
@@ -283,15 +295,29 @@ class _ProfileScreenState extends State<ProfileScreen> {
             style: FilledButton.styleFrom(backgroundColor: const Color(0xFF0F7A3D)),
             onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => InviteScreen(myName: legal.text.trim()))),
             icon: const Icon(Icons.person_add_alt_1),
-            label: const Text('Invite friends', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
+            label: Text(t('Invite friends'), style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700)),
           ),
         ),
         const SizedBox(height: 12),
         Container(
           padding: const EdgeInsets.all(14),
           decoration: BoxDecoration(color: cream, borderRadius: BorderRadius.circular(12)),
-          child: Text('My role: $roleText', style: const TextStyle(fontWeight: FontWeight.w600)),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text('${t('My role')}:', style: const TextStyle(fontWeight: FontWeight.w700)),
+            const SizedBox(height: 4),
+            for (final l in roleLines) Padding(padding: const EdgeInsets.only(top: 2), child: Text(l, style: const TextStyle(fontSize: 14))),
+          ]),
         ),
+        if (widget.isSuper) ...[
+          const SizedBox(height: 10),
+          SizedBox(
+            height: 44,
+            child: OutlinedButton(
+              onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const PreachersScreen())),
+              child: const Text('Manage preachers (guest teachers)'),
+            ),
+          ),
+        ],
         const SizedBox(height: 16),
       ],
       TextField(controller: legal, onChanged: (_) => setState(() {}), textCapitalization: TextCapitalization.words, decoration: const InputDecoration(labelText: 'Legal name *')),
@@ -330,12 +356,25 @@ class _ProfileScreenState extends State<ProfileScreen> {
         Expanded(child: TextField(controller: mobile, keyboardType: TextInputType.phone, decoration: const InputDecoration(labelText: 'Mobile number (WhatsApp) *'))),
       ]),
       const SizedBox(height: 12),
-      TextField(controller: address, maxLines: 2, decoration: const InputDecoration(labelText: 'Full address')),
+      TextField(controller: address, maxLines: 2, decoration: InputDecoration(labelText: t('Full address'))),
+      const SizedBox(height: 12),
+      TextField(controller: city, textCapitalization: TextCapitalization.words, decoration: InputDecoration(labelText: '${t('City')} *')),
+      const SizedBox(height: 12),
+      if (country == 'India')
+        DropdownButtonFormField<String>(
+          isExpanded: true,
+          value: indiaState,
+          decoration: InputDecoration(labelText: '${t('State')} *'),
+          items: [for (final s in indiaStates) DropdownMenuItem(value: s, child: Text(s, overflow: TextOverflow.ellipsis))],
+          onChanged: (v) => setState(() => indiaState = v),
+        )
+      else
+        TextField(controller: stateText, decoration: InputDecoration(labelText: '${t('State')} / Province *')),
       const SizedBox(height: 12),
       DropdownButtonFormField<String>(
         isExpanded: true,
         value: country,
-        decoration: const InputDecoration(labelText: 'Country *'),
+        decoration: InputDecoration(labelText: '${t('Country')} *'),
         items: [for (final c in countries) DropdownMenuItem(value: c[0], child: Text(c[0]))],
         onChanged: (v) => setState(() {
           country = v ?? 'India';
@@ -343,23 +382,10 @@ class _ProfileScreenState extends State<ProfileScreen> {
         }),
       ),
       const SizedBox(height: 12),
-      if (country == 'India')
-        DropdownButtonFormField<String>(
-          isExpanded: true,
-          value: indiaState,
-          decoration: const InputDecoration(labelText: 'State *'),
-          items: [for (final s in indiaStates) DropdownMenuItem(value: s, child: Text(s, overflow: TextOverflow.ellipsis))],
-          onChanged: (v) => setState(() => indiaState = v),
-        )
-      else
-        TextField(controller: stateText, decoration: const InputDecoration(labelText: 'State / Province *')),
-      const SizedBox(height: 12),
-      TextField(controller: city, textCapitalization: TextCapitalization.words, decoration: const InputDecoration(labelText: 'City *')),
-      const SizedBox(height: 12),
       TextField(
         controller: pincode,
         keyboardType: country == 'India' ? TextInputType.number : TextInputType.text,
-        decoration: InputDecoration(labelText: country == 'India' ? 'Pin code *' : 'Postal code *'),
+        decoration: InputDecoration(labelText: country == 'India' ? '${t('Pin code')} *' : 'Postal code *'),
       ),
       const SizedBox(height: 12),
       DropdownButtonFormField<String>(
@@ -401,11 +427,12 @@ class _ProfileScreenState extends State<ProfileScreen> {
         child: FilledButton(
           style: FilledButton.styleFrom(backgroundColor: marigold, foregroundColor: ink),
           onPressed: busy ? null : save,
-          child: Text(busy ? 'Saving…' : 'Save profile', style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700)),
+          child: Text(busy ? 'Saving…' : t('Save profile'), style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
         ),
       ),
       Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
-        TextButton(onPressed: signOutEverywhere, child: const Text('Sign out')),
+        TextButton(onPressed: signOutEverywhere, child: Text(t('Sign out'))),
+        if (widget.first && widget.onSkip != null) TextButton(onPressed: widget.onSkip, child: Text(t('Skip for now'))),
         if (!widget.first) TextButton(onPressed: deleteAccount, child: const Text('Delete my account', style: TextStyle(color: Color(0xFFA52A1F)))),
       ]),
     ]);

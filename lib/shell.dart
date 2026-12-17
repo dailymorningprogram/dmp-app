@@ -1,17 +1,21 @@
 import 'package:flutter/material.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import 'api.dart';
+import 'i18n.dart';
 import 'main.dart';
-import 'manage.dart';
 import 'profile.dart';
+import 'programs.dart';
+import 'ui.dart';
 
 export 'profile.dart';
 
-// The main app: five tabs at the bottom, as in the approved design.
+// The main app: five tabs at the bottom, as in the prototype.
 class Shell extends StatefulWidget {
   final Map<String, dynamic> data;
   final VoidCallback reload;
-  const Shell({super.key, required this.data, required this.reload});
+  final bool profileComplete;
+  const Shell({super.key, required this.data, required this.reload, required this.profileComplete});
   @override
   State<Shell> createState() => _ShellState();
 }
@@ -23,47 +27,37 @@ class _ShellState extends State<Shell> {
   Widget build(BuildContext context) {
     final user = widget.data['user'] as Map<String, dynamic>;
     final programs = (widget.data['programs'] as List).cast<Map<String, dynamic>>();
-    final pages = <Widget>[
-      HomeTab(user: user, programs: programs, goPrograms: () => setState(() => index = 1)),
-      ProgramsTab(onChanged: widget.reload, isSuper: widget.data['is_super_admin'] == true),
-      const ComingSoon('My Sadhana', 'Your streak, minutes and weekly chart will appear here once Zoom attendance is added.'),
-      const ComingSoon('Leaderboard', 'Weekly rankings will appear here once attendance is added.'),
-      ProfileScreen(user: user, first: false, onSaved: widget.reload, programs: programs, isSuper: widget.data['is_super_admin'] == true),
-    ];
-    const items = [
-      [Icons.home_outlined, 'Home'],
-      [Icons.menu_book_outlined, 'Programs'],
-      [Icons.self_improvement, 'Sadhana'],
-      [Icons.emoji_events_outlined, 'Leaderboard'],
-      [Icons.person_outline, 'Profile'],
-    ];
+    final approved = programs.where((p) => p['status'] == 'approved').toList();
+    // A guest teacher with no programs only sees their own classes and their profile.
+    final guestOnly = isPreacher && approved.isEmpty && !isSuperAdmin;
+
+    Widget profile() => ProfileScreen(user: user, first: false, onSaved: widget.reload, programs: programs, isSuper: isSuperAdmin);
+    final pages = guestOnly
+        ? <Widget>[Tr(() => PreacherHome(user: user)), Tr(profile)]
+        : <Widget>[
+            Tr(() => HomeTab(user: user, programs: approved, goPrograms: () => setState(() => index = 1))),
+            Tr(() => ProgramsTab(onChanged: widget.reload, profileComplete: widget.profileComplete)),
+            Tr(() => ComingSoon('Sadhana', 'Your streak, minutes and weekly chart will appear here once joining Zoom inside the app is added.')),
+            Tr(() => ComingSoon('Leaderboard', 'Weekly rankings will appear here once attendance is added.')),
+            Tr(profile),
+          ];
+    if (index >= pages.length) index = 0;
     return Scaffold(
       body: SafeArea(child: IndexedStack(index: index, children: pages)),
-      bottomNavigationBar: Container(
-        color: Colors.white,
-        padding: const EdgeInsets.symmetric(vertical: 5),
-        child: SafeArea(
-          top: false,
-          child: Row(
-            children: [
-              for (var i = 0; i < items.length; i++)
-                Expanded(
-                  child: InkWell(
-                    onTap: () => setState(() => index = i),
-                    child: Container(
-                      height: 56,
-                      margin: const EdgeInsets.symmetric(horizontal: 4),
-                      color: i == index ? marigold : Colors.transparent,
-                      child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
-                        Icon(items[i][0] as IconData, size: 24, color: const Color(0xFF4A4E62)),
-                        const SizedBox(height: 2),
-                        Text(items[i][1] as String, style: const TextStyle(fontSize: 11, color: Color(0xFF4A4E62))),
-                      ]),
-                    ),
-                  ),
-                ),
-            ],
-          ),
+      bottomNavigationBar: ValueListenableBuilder<String>(
+        valueListenable: lang,
+        builder: (c, l, _) => DmpNavBar(
+          items: guestOnly
+              ? [NavItem(t('Home'), (x) => Icon(Icons.home_outlined, size: 24, color: x)), NavItem(t('Profile'), (x) => Icon(Icons.person_outline, size: 24, color: x))]
+              : [
+                  NavItem(t('Home'), (x) => Icon(Icons.home_outlined, size: 24, color: x)),
+                  NavItem(t('Programs'), (x) => Icon(Icons.menu_book_outlined, size: 24, color: x)),
+                  NavItem(t('Sadhana'), (x) => SadhanaIcon(size: 24, color: x)),
+                  NavItem(t('Leaderboard'), (x) => Icon(Icons.emoji_events_outlined, size: 24, color: x)),
+                  NavItem(t('Profile'), (x) => Icon(Icons.person_outline, size: 24, color: x)),
+                ],
+          index: index,
+          onTap: (i) => setState(() => index = i),
         ),
       ),
     );
@@ -77,217 +71,269 @@ class ComingSoon extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: const EdgeInsets.all(24),
+      padding: const EdgeInsets.all(20),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Text(title, style: const TextStyle(fontSize: 26, color: navy)),
-        const SizedBox(height: 12),
-        Text(note, style: const TextStyle(color: muted, fontSize: 16)),
+        TabHeader(t(title)),
+        const SizedBox(height: 16),
+        card(child: Text('${t('Coming soon')}\n\n$note', style: const TextStyle(color: muted, fontSize: 15, height: 1.4))),
       ]),
     );
   }
 }
 
+void zoomSoon(BuildContext context) =>
+    toast(context, 'Joining Zoom inside the app comes in the next update.');
+
+String _firstName(Map<String, dynamic> user) {
+  final n = ((user['initiated_name'] ?? '').toString().isNotEmpty ? user['initiated_name'] : user['legal_name'] ?? '').toString().trim();
+  return n.isEmpty ? '' : n.split(' ').first;
+}
+
+int _mins(String hhmm) {
+  final p = hhmm.split(':');
+  return int.parse(p[0]) * 60 + int.parse(p[1]);
+}
+
+String _clock(String hhmm) => '${int.parse(hhmm.split(':')[0])}:${hhmm.split(':')[1]}';
+
 // ---------- Home ----------
-class HomeTab extends StatelessWidget {
+class HomeTab extends StatefulWidget {
   final Map<String, dynamic> user;
   final List<Map<String, dynamic>> programs;
   final VoidCallback goPrograms;
   const HomeTab({super.key, required this.user, required this.programs, required this.goPrograms});
+  @override
+  State<HomeTab> createState() => _HomeTabState();
+}
+
+class _HomeTabState extends State<HomeTab> {
+  int selected = 0;
+  final Map<int, Future<Map<String, dynamic>>> _cache = {};
+  late final Future<Map<String, dynamic>> _celebrations = Api.celebrations();
+  late final Future<Map<String, dynamic>>? _sessions = isPreacher ? Api.mySessions() : null;
+
+  Future<Map<String, dynamic>> schedule(int id) {
+    final today = ymd(DateTime.now());
+    return _cache.putIfAbsent(id, () => Api.schedule(id, today, today));
+  }
 
   @override
   Widget build(BuildContext context) {
-    final name = ((user['initiated_name'] ?? '').toString().isNotEmpty ? user['initiated_name'] : user['legal_name']).toString().split(' ').first;
-    final mine = programs.where((p) => p['status'] == 'approved').toList();
-    return ListView(padding: const EdgeInsets.all(20), children: [
-      Text('Hare Krishna, $name', style: const TextStyle(fontSize: 22, color: navy)),
-      const SizedBox(height: 14),
-      if (mine.isEmpty)
-        Container(
-          padding: const EdgeInsets.all(16),
-          decoration: BoxDecoration(color: cream, borderRadius: BorderRadius.circular(16)),
+    final programs = widget.programs;
+    if (selected >= programs.length) selected = 0;
+    final name = _firstName(widget.user);
+    return ListView(padding: const EdgeInsets.fromLTRB(20, 16, 20, 20), children: [
+      TabHeader('${t('Hare Krishna')}${name.isEmpty ? '' : ', $name'}', size: 21),
+      const SizedBox(height: 12),
+      if (_sessions != null) _SessionsCard(future: _sessions!),
+      if (programs.isEmpty)
+        card(
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            const Text('You have not joined a program yet.', style: TextStyle(fontSize: 16)),
-            const SizedBox(height: 8),
-            FilledButton(onPressed: goPrograms, child: const Text('See programs')),
+            const Text('You have not joined a program yet.', style: TextStyle(fontSize: 15)),
+            const SizedBox(height: 10),
+            FilledButton(onPressed: widget.goPrograms, child: Text(t('Programs'))),
           ]),
+        )
+      else ...[
+        Wrap(spacing: 8, runSpacing: 8, children: [
+          for (var i = 0; i < programs.length; i++) Pill(programs[i]['name'].toString(), i == selected, () => setState(() => selected = i)),
+        ]),
+        const SizedBox(height: 12),
+        FutureBuilder<Map<String, dynamic>>(
+          future: schedule(programs[selected]['id'] as int),
+          builder: (c, s) {
+            if (s.connectionState != ConnectionState.done) return const Padding(padding: EdgeInsets.all(20), child: LinearProgressIndicator());
+            if (s.hasError) return card(child: Text('${s.error}', style: const TextStyle(color: muted)));
+            final items = (s.data!['items'] as List).cast<Map<String, dynamic>>();
+            return _TodayBlock(items: items);
+          },
         ),
-      for (final p in mine) TodayCard(program: p),
+      ],
+      const SizedBox(height: 12),
+      FutureBuilder<Map<String, dynamic>>(
+        future: _celebrations,
+        builder: (c, s) {
+          if (!s.hasData) return const SizedBox.shrink();
+          final items = (s.data!['items'] as List).cast<Map<String, dynamic>>();
+          if (items.isEmpty) return const SizedBox.shrink();
+          return card(
+            color: cream,
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+            child: Column(children: [for (final i in items) _CelebrationRow(item: i)]),
+          );
+        },
+      ),
     ]);
   }
 }
 
-class TodayCard extends StatelessWidget {
-  final Map<String, dynamic> program;
-  const TodayCard({super.key, required this.program});
+class _TodayBlock extends StatelessWidget {
+  final List<Map<String, dynamic>> items;
+  const _TodayBlock({required this.items});
+
   @override
   Widget build(BuildContext context) {
-    final today = ymd(DateTime.now());
-    return Container(
-      margin: const EdgeInsets.only(bottom: 14),
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(16)),
-      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Text(program['name'].toString(), style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700, color: navy)),
-        const SizedBox(height: 8),
-        FutureBuilder<Map<String, dynamic>>(
-          future: Api.schedule(program['id'] as int, today, today),
-          builder: (c, s) {
-            if (s.connectionState != ConnectionState.done) return const LinearProgressIndicator();
-            if (s.hasError) return Text('${s.error}', style: const TextStyle(color: muted));
-            final items = (s.data!['items'] as List).cast<Map<String, dynamic>>();
-            if (items.isEmpty) return const Text('Today\'s schedule is not set yet.', style: TextStyle(color: muted));
-            return Column(children: [for (final i in items) ScheduleRow(item: i)]);
-          },
-        ),
-      ]),
-    );
+    if (items.isEmpty) return card(child: Text(t('Nothing scheduled today.'), style: const TextStyle(color: muted, fontSize: 15)));
+    final now = DateTime.now();
+    final nowMin = now.hour * 60 + now.minute;
+    // Index of the segment happening now, and the next one.
+    var current = -1;
+    for (var i = 0; i < items.length; i++) {
+      final start = _mins(items[i]['start_time'].toString());
+      final end = i + 1 < items.length ? _mins(items[i + 1]['start_time'].toString()) : start + 45;
+      if (nowMin >= start && nowMin < end) current = i;
+    }
+    final next = items.indexWhere((e) => _mins(e['start_time'].toString()) > nowMin);
+    final show = current >= 0 ? current : next;
+    final live = current >= 0;
+    Widget top = const SizedBox.shrink();
+    if (show >= 0) {
+      final it = items[show];
+      final start = it['start_time'].toString();
+      final end = show + 1 < items.length ? items[show + 1]['start_time'].toString() : null;
+      top = Container(
+        width: double.infinity,
+        padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
+        decoration: BoxDecoration(color: navy, borderRadius: BorderRadius.circular(16)),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text(live ? '${t('Live now').toUpperCase()} · ${_clock(start)}${end == null ? '' : '–${_clock(end)}'} IST' : '${t('Next').toUpperCase()} · ${_clock(start)} IST',
+              style: const TextStyle(fontSize: 13, color: marigold, fontWeight: FontWeight.w700)),
+          const SizedBox(height: 4),
+          Text(it['segment'].toString(), style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w700, color: Colors.white)),
+          if ((it['taker'] ?? '').toString().isNotEmpty) Text(it['taker'].toString(), style: const TextStyle(fontSize: 14, color: Color(0xFFD9DCEC))),
+          const SizedBox(height: 10),
+          SizedBox(
+            width: double.infinity,
+            height: 48,
+            child: FilledButton(
+              style: FilledButton.styleFrom(backgroundColor: marigold, foregroundColor: ink, shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12))),
+              onPressed: () => zoomSoon(context),
+              child: Text(t('Join now'), style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
+            ),
+          ),
+        ]),
+      );
+    }
+    return Column(children: [
+      top,
+      const SizedBox(height: 12),
+      card(
+        padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 4),
+        child: Column(children: [
+          for (var i = 0; i < items.length; i++)
+            Container(
+              padding: const EdgeInsets.symmetric(vertical: 6),
+              decoration: BoxDecoration(border: i == items.length - 1 ? null : const Border(bottom: BorderSide(color: Color(0xFFECE9E0)))),
+              child: Row(children: [
+                Expanded(
+                  child: Text('${_clock(items[i]['start_time'].toString())} ${t(items[i]['segment'].toString())}',
+                      style: TextStyle(fontSize: 14, fontWeight: i == current ? FontWeight.w700 : FontWeight.w400)),
+                ),
+                Text(
+                  i == current ? t('Now') : (i < current || (current < 0 && _mins(items[i]['start_time'].toString()) < nowMin)) ? t('Done') : t('Upcoming'),
+                  style: TextStyle(
+                    fontSize: 14,
+                    fontWeight: FontWeight.w700,
+                    color: i == current ? const Color(0xFF8A5A00) : (i < current || (current < 0 && _mins(items[i]['start_time'].toString()) < nowMin)) ? const Color(0xFF1E6B45) : muted,
+                  ),
+                ),
+              ]),
+            ),
+        ]),
+      ),
+    ]);
   }
 }
 
-class ScheduleRow extends StatelessWidget {
+class _CelebrationRow extends StatelessWidget {
   final Map<String, dynamic> item;
-  const ScheduleRow({super.key, required this.item});
+  const _CelebrationRow({required this.item});
   @override
   Widget build(BuildContext context) {
-    final taker = (item['taker'] ?? '').toString();
+    final birthday = item['type'] == 'birthday';
+    final phone = item['phone']?.toString();
+    final text = birthday
+        ? 'Hare Krishna! Wishing you a very happy Krishna conscious birthday!'
+        : 'Hare Krishna! Wishing you a very happy Krishna conscious marriage anniversary!';
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 4),
       child: Row(children: [
-        SizedBox(width: 56, child: Text(item['start_time'].toString(), style: const TextStyle(color: muted))),
-        Expanded(child: Text(item['segment'].toString())),
-        if (taker.isNotEmpty) Text(taker, style: const TextStyle(fontWeight: FontWeight.w700)),
+        Expanded(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(t(birthday ? 'Birthday today' : 'Anniversary today'), style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 14)),
+            Text(item['name'].toString(), style: const TextStyle(fontSize: 14)),
+          ]),
+        ),
+        if (phone != null)
+          FilledButton.icon(
+            style: FilledButton.styleFrom(backgroundColor: const Color(0xFF0F7A40)),
+            onPressed: () => launchUrl(Uri.parse('https://wa.me/$phone?text=${Uri.encodeComponent(text)}'), mode: LaunchMode.externalApplication),
+            icon: const Icon(Icons.chat_bubble_outline, size: 18),
+            label: Text(t('Send wishes')),
+          ),
       ]),
     );
   }
 }
 
-// ---------- Programs ----------
-class ProgramsTab extends StatefulWidget {
-  final VoidCallback onChanged;
-  final bool isSuper;
-  const ProgramsTab({super.key, required this.onChanged, required this.isSuper});
+// ---------- Guest teacher (Preacher) ----------
+class PreacherHome extends StatelessWidget {
+  final Map<String, dynamic> user;
+  const PreacherHome({super.key, required this.user});
   @override
-  State<ProgramsTab> createState() => _ProgramsTabState();
+  Widget build(BuildContext context) {
+    final name = _firstName(user);
+    return ListView(padding: const EdgeInsets.fromLTRB(20, 16, 20, 20), children: [
+      TabHeader('${t('Hare Krishna')}${name.isEmpty ? '' : ', $name'}', size: 21),
+      const SizedBox(height: 12),
+      _SessionsCard(future: Api.mySessions(), alwaysShow: true),
+    ]);
+  }
 }
 
-class _ProgramsTabState extends State<ProgramsTab> {
-  late Future<Map<String, dynamic>> _future = Api.programs();
-
-  Future<void> join(int id) async {
-    try {
-      await Api.join(id);
-      setState(() => _future = Api.programs());
-      widget.onChanged();
-    } catch (e) {
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('$e')));
-    }
-  }
-
+class _SessionsCard extends StatelessWidget {
+  final Future<Map<String, dynamic>> future;
+  final bool alwaysShow;
+  const _SessionsCard({required this.future, this.alwaysShow = false});
   @override
   Widget build(BuildContext context) {
     return FutureBuilder<Map<String, dynamic>>(
-      future: _future,
+      future: future,
       builder: (c, s) {
-        if (s.connectionState != ConnectionState.done) return const Center(child: CircularProgressIndicator());
-        if (s.hasError) return Center(child: Text('${s.error}'));
-        final list = (s.data!['programs'] as List).cast<Map<String, dynamic>>();
-        return ListView(padding: const EdgeInsets.all(20), children: [
-          const Text('Programs', style: TextStyle(fontSize: 26, color: navy)),
-          const SizedBox(height: 12),
-          for (final p in list)
-            Container(
-              margin: const EdgeInsets.only(bottom: 12),
-              padding: const EdgeInsets.all(16),
-              decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(16)),
-              child: Row(children: [
-                Expanded(
-                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    Text(p['name'].toString(), style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700)),
-                    Text(p['visibility'] == 'public' ? 'Open to all' : 'By approval', style: const TextStyle(color: muted)),
+        if (s.connectionState != ConnectionState.done) return alwaysShow ? const LinearProgressIndicator() : const SizedBox.shrink();
+        if (s.hasError) return alwaysShow ? card(child: Text('${s.error}')) : const SizedBox.shrink();
+        final list = (s.data!['sessions'] as List).cast<Map<String, dynamic>>();
+        if (list.isEmpty && !alwaysShow) return const SizedBox.shrink();
+        return Padding(
+          padding: const EdgeInsets.only(bottom: 12),
+          child: card(
+            color: navy,
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(t('Your sessions'), style: const TextStyle(color: marigold, fontWeight: FontWeight.w700, fontSize: 15)),
+              const SizedBox(height: 8),
+              if (list.isEmpty) const Text('You have no classes scheduled in the next two weeks.', style: TextStyle(color: Color(0xFFD9DCEC))),
+              for (final i in list)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 10),
+                  child: Row(children: [
+                    Expanded(
+                      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                        Text('${i['day']} · ${_clock(i['start_time'].toString())}', style: const TextStyle(color: Color(0xFFD9DCEC), fontSize: 13)),
+                        Text(i['segment'].toString(), style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700, fontSize: 16)),
+                        Text(i['program'].toString(), style: const TextStyle(color: Color(0xFFD9DCEC), fontSize: 13)),
+                      ]),
+                    ),
+                    FilledButton(
+                      style: FilledButton.styleFrom(backgroundColor: marigold, foregroundColor: ink),
+                      onPressed: () => zoomSoon(context),
+                      child: Text(t('Join')),
+                    ),
                   ]),
                 ),
-                _action(p),
-              ]),
-            ),
-        ]);
+            ]),
+          ),
+        );
       },
     );
   }
-
-  Widget _action(Map<String, dynamic> p) {
-    final status = p['status'];
-    final id = p['id'] as int;
-    if (status == 'approved' || widget.isSuper) {
-      final canManage = widget.isSuper || p['role'] == 'manager';
-      return FilledButton(
-        onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => ProgramPage(id: id, name: p['name'].toString(), canManage: canManage))),
-        child: const Text('Open'),
-      );
-    }
-    if (status == 'pending') return const Text('Awaiting approval', style: TextStyle(color: Color(0xFF8A5A00), fontWeight: FontWeight.w700));
-    if (status == 'declined') return const Text('Declined', style: TextStyle(color: muted));
-    return FilledButton(
-      style: FilledButton.styleFrom(backgroundColor: marigold, foregroundColor: ink),
-      onPressed: () => join(id),
-      child: Text(p['visibility'] == 'public' ? 'Join' : 'Request to join'),
-    );
-  }
 }
-
-class ProgramPage extends StatelessWidget {
-  final int id;
-  final String name;
-  final bool canManage;
-  const ProgramPage({super.key, required this.id, required this.name, this.canManage = false});
-
-  @override
-  Widget build(BuildContext context) {
-    final now = DateTime.now();
-    final days = [for (var i = 0; i < 7; i++) now.add(Duration(days: i))];
-    return Scaffold(
-      appBar: AppBar(title: Text(name), backgroundColor: ground),
-      body: FutureBuilder<Map<String, dynamic>>(
-        future: Api.schedule(id, ymd(days.first), ymd(days.last)),
-        builder: (c, s) {
-          if (s.connectionState != ConnectionState.done) return const Center(child: CircularProgressIndicator());
-          if (s.hasError) return Center(child: Text('${s.error}'));
-          final items = (s.data!['items'] as List).cast<Map<String, dynamic>>();
-          return ListView(padding: const EdgeInsets.all(20), children: [
-            if (canManage)
-              Padding(
-                padding: const EdgeInsets.only(bottom: 14),
-                child: Wrap(spacing: 10, children: [
-                  OutlinedButton(
-                    onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => ScheduleEditor(programId: id, name: name))),
-                    child: const Text('Set schedule'),
-                  ),
-                  OutlinedButton(
-                    onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => RequestsScreen(programId: id, name: name))),
-                    child: const Text('Join requests'),
-                  ),
-                ]),
-              ),
-            const Text('Next 7 days', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700)),
-            const SizedBox(height: 8),
-            for (final d in days)
-              Container(
-                margin: const EdgeInsets.only(bottom: 10),
-                padding: const EdgeInsets.all(14),
-                decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(12)),
-                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Text(ymd(d), style: const TextStyle(fontWeight: FontWeight.w700)),
-                  const SizedBox(height: 4),
-                  ...() {
-                    final day = items.where((i) => i['day'] == ymd(d)).toList();
-                    if (day.isEmpty) return [const Text('Schedule not set yet', style: TextStyle(color: muted))];
-                    return [for (final i in day) ScheduleRow(item: i)];
-                  }(),
-                ]),
-              ),
-          ]);
-        },
-      ),
-    );
-  }
-}
-
