@@ -16,6 +16,7 @@ jobs:
       - uses: subosito/flutter-action@v2
         with:
           channel: stable
+          flutter-version: '3.50.3'
       - name: Create Android project files
         run: |
           flutter create --org app.krsnasakti --project-name dmp --platforms=android "$RUNNER_TEMP/dmpapp"
@@ -24,7 +25,8 @@ jobs:
         run: |
           M=android/app/src/main/AndroidManifest.xml
           sed -i 's#<application#<uses-permission android:name="android.permission.INTERNET"/>\n    <application#' $M
-          sed -i 's#android:label="dmp"#android:label="DMP"#' $M
+          sed -i 's#<application#<uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>\n    <application#' $M
+          sed -i 's#android:label="dmp"#android:label="Daily Morning Program"#' $M
           for f in android/app/build.gradle android/app/build.gradle.kts; do
             if [ -f "$f" ]; then
               sed -i -E 's/minSdk(Version)?[[:space:]]*=[[:space:]]*flutter\.minSdkVersion/minSdk = 23/; s/minSdkVersion[[:space:]]+flutter\.minSdkVersion/minSdkVersion 23/' "$f"
