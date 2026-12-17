@@ -1,5 +1,5 @@
 // Country names and dial codes.
-const countries = <List<List<String>>>[
+const countries = <List<String>>[
   ['Afghanistan', '93'],
   ['Albania', '355'],
   ['Algeria', '213'],
