@@ -260,7 +260,9 @@ class DmpNavBar extends StatelessWidget {
       padding: const EdgeInsets.symmetric(vertical: 5),
       child: SafeArea(
         top: false,
-        child: Row(children: [
+        child: SizedBox(
+          height: 56,
+          child: Row(children: [
           for (var i = 0; i < items.length; i++)
             Expanded(
               child: GestureDetector(
@@ -284,6 +286,7 @@ class DmpNavBar extends StatelessWidget {
               ),
             ),
         ]),
+        ),
       ),
     );
   }
