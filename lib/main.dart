@@ -128,9 +128,8 @@ class _BootstrapState extends State<Bootstrap> {
         }
         final data = snap.data!;
         final user = data['user'] as Map<String, dynamic>;
-        final complete = (user['legal_name'] ?? '').toString().isNotEmpty &&
-            user['dob'] != null &&
-            (user['mobile'] ?? '').toString().isNotEmpty;
+        bool has(String k) => (user[k] ?? '').toString().isNotEmpty;
+        final complete = ['legal_name', 'dob', 'gender', 'occupation', 'country_code', 'mobile', 'city', 'state', 'pincode', 'country'].every(has);
         if (!complete) return ProfileScreen(user: user, first: true, onSaved: reload);
         return Shell(data: data, reload: reload);
       },

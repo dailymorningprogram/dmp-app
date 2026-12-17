@@ -1,8 +1,11 @@
 import 'package:flutter/material.dart';
-import 'profile.dart';
+
 import 'api.dart';
 import 'main.dart';
 import 'manage.dart';
+import 'profile.dart';
+
+export 'profile.dart';
 
 // The main app: five tabs at the bottom, as in the approved design.
 class Shell extends StatefulWidget {
@@ -25,7 +28,7 @@ class _ShellState extends State<Shell> {
       ProgramsTab(onChanged: widget.reload, isSuper: widget.data['is_super_admin'] == true),
       const ComingSoon('My Sadhana', 'Your streak, minutes and weekly chart will appear here once Zoom attendance is added.'),
       const ComingSoon('Leaderboard', 'Weekly rankings will appear here once attendance is added.'),
-      ProfileScreen(user: user, first: false, onSaved: widget.reload),
+      ProfileScreen(user: user, first: false, onSaved: widget.reload, programs: programs, isSuper: widget.data['is_super_admin'] == true),
     ];
     const items = [
       [Icons.home_outlined, 'Home'],
@@ -288,181 +291,3 @@ class ProgramPage extends StatelessWidget {
   }
 }
 
-// ---------- Profile ----------
-class ProfileScreen extends StatefulWidget {
-  final Map<String, dynamic> user;
-  final bool first;
-  final VoidCallback onSaved;
-  const ProfileScreen({super.key, required this.user, required this.first, required this.onSaved});
-  @override
-  State<ProfileScreen> createState() => _ProfileScreenState();
-}
-
-class _ProfileScreenState extends State<ProfileScreen> {
-  late final legal = TextEditingController(text: (widget.user['legal_name'] ?? '').toString());
-  late final initiated = TextEditingController(text: (widget.user['initiated_name'] ?? '').toString());
-  late final mobile = TextEditingController(text: (widget.user['mobile'] ?? '').toString());
-  late final city = TextEditingController(text: (widget.user['city'] ?? '').toString());
-  late String? gender = widget.user['gender'] as String?;
-  late String? marital = widget.user['marital_status'] as String?;
-  late String? dob = widget.user['dob'] as String?;
-  late String? anniversary = widget.user['anniversary'] as String?;
-  late bool shareDates = (widget.user['share_dates'] ?? 1) == 1;
-  late bool allowWishes = (widget.user['allow_wishes'] ?? 1) == 1;
-  bool parentOk = false;
-  bool busy = false;
-
-  static const genders = ['Male', 'Female'];
-  static const maritals = ['Single', 'Married', 'Divorced', 'Widowed', 'Other'];
-
-  void msg(String m) => ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(m)));
-
-  bool get under18 {
-    if (dob == null) return false;
-    final d = DateTime.tryParse(dob!);
-    if (d == null) return false;
-    final n = DateTime.now();
-    var age = n.year - d.year;
-    if (n.month < d.month || (n.month == d.month && n.day < d.day)) age--;
-    return age < 18;
-  }
-
-  Future<void> pick(bool isDob) async {
-    final current = DateTime.tryParse((isDob ? dob : anniversary) ?? '');
-    final d = await showDatePicker(
-      context: context,
-      initialDate: current ?? DateTime(1990),
-      firstDate: DateTime(1900),
-      lastDate: DateTime.now(),
-    );
-    if (d != null) setState(() => isDob ? dob = ymd(d) : anniversary = ymd(d));
-  }
-
-  Future<void> save() async {
-    if (legal.text.trim().isEmpty || dob == null || mobile.text.trim().isEmpty) {
-      return msg('Please fill your legal name, date of birth and mobile number.');
-    }
-    if (under18 && !parentOk) return msg('Please tick that your parent or guardian agrees.');
-    setState(() => busy = true);
-    try {
-      await Api.saveProfile({
-        'legal_name': legal.text.trim(),
-        'initiated_name': initiated.text.trim(),
-        'gender': gender,
-        'dob': dob,
-        'mobile': mobile.text.trim(),
-        'city': city.text.trim(),
-        'marital_status': marital,
-        'anniversary': marital == 'Married' ? anniversary : null,
-        'share_dates': shareDates,
-        'allow_wishes': allowWishes,
-      });
-      if (!widget.first) msg('Profile saved.');
-      widget.onSaved();
-    } catch (e) {
-      msg('$e');
-    } finally {
-      if (mounted) setState(() => busy = false);
-    }
-  }
-
-  Future<void> deleteAccount() async {
-    final ok = await showDialog<bool>(
-      context: context,
-      builder: (c) => AlertDialog(
-        title: const Text('Delete my account?'),
-        content: const Text('This removes your profile and program memberships for good.'),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Cancel')),
-          TextButton(onPressed: () => Navigator.pop(c, true), child: const Text('Delete', style: TextStyle(color: Color(0xFFA52A1F)))),
-        ],
-      ),
-    );
-    if (ok != true) return;
-    try {
-      await Api.deleteAccount();
-    } catch (e) {
-      return msg('$e');
-    }
-    await signOutEverywhere();
-  }
-
-  Widget dateField(String label, String? value, VoidCallback onTap) {
-    return InkWell(
-      onTap: onTap,
-      child: InputDecorator(
-        decoration: InputDecoration(labelText: label),
-        child: Text(value ?? 'Tap to choose', style: TextStyle(color: value == null ? muted : ink)),
-      ),
-    );
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final body = ListView(padding: const EdgeInsets.all(20), children: [
-      Text(widget.first ? 'Welcome! Please complete your profile' : 'My profile', style: const TextStyle(fontSize: 24, color: navy)),
-      const SizedBox(height: 14),
-      TextField(controller: legal, decoration: const InputDecoration(labelText: 'Legal name')),
-      const SizedBox(height: 10),
-      TextField(controller: initiated, decoration: const InputDecoration(labelText: 'Initiated name (if any)')),
-      const SizedBox(height: 10),
-      DropdownButtonFormField<String>(
-        value: genders.contains(gender) ? gender : null,
-        decoration: const InputDecoration(labelText: 'Gender'),
-        items: [for (final g in genders) DropdownMenuItem(value: g, child: Text(g))],
-        onChanged: (v) => setState(() => gender = v),
-      ),
-      const SizedBox(height: 10),
-      dateField('Date of birth', dob, () => pick(true)),
-      const SizedBox(height: 10),
-      TextField(controller: mobile, keyboardType: TextInputType.phone, decoration: const InputDecoration(labelText: 'Mobile number (with country code)')),
-      const SizedBox(height: 10),
-      TextField(controller: city, decoration: const InputDecoration(labelText: 'City')),
-      const SizedBox(height: 10),
-      DropdownButtonFormField<String>(
-        value: maritals.contains(marital) ? marital : null,
-        decoration: const InputDecoration(labelText: 'Marital status'),
-        items: [for (final m in maritals) DropdownMenuItem(value: m, child: Text(m))],
-        onChanged: (v) => setState(() => marital = v),
-      ),
-      if (marital == 'Married') ...[
-        const SizedBox(height: 10),
-        dateField('Marriage anniversary', anniversary, () => pick(false)),
-      ],
-      if (under18)
-        CheckboxListTile(
-          contentPadding: EdgeInsets.zero,
-          controlAffinity: ListTileControlAffinity.leading,
-          value: parentOk,
-          onChanged: (v) => setState(() => parentOk = v ?? false),
-          title: const Text('My parent or guardian agrees to my using this app.'),
-        ),
-      SwitchListTile(
-        contentPadding: EdgeInsets.zero,
-        title: const Text('Share my birthday and anniversary with my program'),
-        value: shareDates,
-        onChanged: (v) => setState(() => shareDates = v),
-      ),
-      SwitchListTile(
-        contentPadding: EdgeInsets.zero,
-        title: const Text('Let members send me wishes on WhatsApp'),
-        value: allowWishes,
-        onChanged: (v) => setState(() => allowWishes = v),
-      ),
-      const SizedBox(height: 8),
-      SizedBox(
-        height: 50,
-        child: FilledButton(
-          style: FilledButton.styleFrom(backgroundColor: marigold, foregroundColor: ink),
-          onPressed: busy ? null : save,
-          child: Text(busy ? 'Saving…' : 'Save profile', style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700)),
-        ),
-      ),
-      Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
-        TextButton(onPressed: signOutEverywhere, child: const Text('Sign out')),
-        if (!widget.first) TextButton(onPressed: deleteAccount, child: const Text('Delete my account', style: TextStyle(color: Color(0xFFA52A1F)))),
-      ]),
-    ]);
-    return widget.first ? Scaffold(body: SafeArea(child: body)) : body;
-  }
-}
