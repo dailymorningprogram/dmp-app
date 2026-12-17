@@ -20,6 +20,8 @@ class _InviteScreenState extends State<InviteScreen> {
   String code = '91';
   bool busy = false;
   late Future<Map<String, dynamic>> _future = Api.invites();
+  late final Future<Map<String, dynamic>> _programs = Api.programs();
+  Map<String, dynamic>? program; // the program the friend is invited to
 
   @override
   void dispose() {
@@ -32,12 +34,13 @@ class _InviteScreenState extends State<InviteScreen> {
   Future<void> send() async {
     final digits = phone.text.replaceAll(RegExp(r'\D'), '');
     if (digits.length < 6) return msg('Please enter the mobile number.');
+    if (program == null) return msg('Please choose the program.');
     final full = '$code$digits';
     setState(() => busy = true);
     try {
-      await Api.invite(full);
+      await Api.invite(full, program!['id'] as int);
       final who = widget.myName.isEmpty ? 'a friend' : widget.myName;
-      final text = 'Hare Krishna! 🙏 $who is inviting you to join the Daily Morning Program app.'
+      final text = 'Hare Krishna! 🙏 $who is inviting you to join ${program!['name']} in the Daily Morning Program app.'
           '${appLink.isEmpty ? '' : ' Install it here: $appLink'}';
       final ok = await launchUrl(Uri.parse('https://wa.me/$full?text=${Uri.encodeComponent(text)}'), mode: LaunchMode.externalApplication);
       if (!ok) msg('Could not open WhatsApp.');
@@ -62,6 +65,25 @@ class _InviteScreenState extends State<InviteScreen> {
     return Scaffold(
       appBar: AppBar(title: const Text('Invite friends'), backgroundColor: ground),
       body: ListView(padding: const EdgeInsets.all(20), children: [
+        FutureBuilder<Map<String, dynamic>>(
+          future: _programs,
+          builder: (c, s) {
+            if (!s.hasData) return const Padding(padding: EdgeInsets.only(bottom: 12), child: LinearProgressIndicator());
+            final all = (s.data!['programs'] as List).cast<Map<String, dynamic>>();
+            final list = all.where((p) => p['status'] == 'approved' || isSuperAdmin).toList();
+            if (program == null && list.length == 1) program = list.first;
+            return Padding(
+              padding: const EdgeInsets.only(bottom: 12),
+              child: DropdownButtonFormField<int>(
+                isExpanded: true,
+                value: program == null ? null : program!['id'] as int,
+                decoration: const InputDecoration(labelText: 'Invite to which program? *'),
+                items: [for (final p in list) DropdownMenuItem(value: p['id'] as int, child: Text(p['name'].toString()))],
+                onChanged: (v) => setState(() => program = list.firstWhere((p) => p['id'] == v)),
+              ),
+            );
+          },
+        ),
         Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
           SizedBox(
             width: 96,
@@ -108,7 +130,7 @@ class _InviteScreenState extends State<InviteScreen> {
                     Expanded(
                       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                         Text((i['name'] ?? '+${i['phone']}').toString(), style: const TextStyle(fontWeight: FontWeight.w700)),
-                        if (i['name'] != null) Text('+${i['phone']}', style: const TextStyle(color: muted, fontSize: 13)),
+                        Text('${i['name'] != null ? '+${i['phone']} · ' : ''}${i['program'] ?? ''}', style: const TextStyle(color: muted, fontSize: 13)),
                       ]),
                     ),
                     Text(labels[i['status']] ?? '', style: const TextStyle(fontWeight: FontWeight.w700, color: navy)),
