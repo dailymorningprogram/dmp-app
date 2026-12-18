@@ -354,11 +354,11 @@ class _SampleDataScreenState extends State<SampleDataScreen> {
       title: 'Sample data',
       children: [
         Text(
-            'Adds 40 made-up learners to every program, a sample schedule for the past week and the next week, and 30 days of sample attendance, so the Sadhana and Leaderboard tabs have something to show. Your real learners and your own schedules are never touched. "Remove" deletes only the made-up data.',
+            'Adds 40 made-up learners (30 from India, 10 from other countries) with photos, full profiles, birthdays and anniversaries (some today and in the next 7 days), different program memberships, 60 days of attendance, and a schedule from last week to 15 days ahead. Your real learners and your own schedules are never touched. "Remove" deletes only the made-up data. Pressing "Add" again replaces the sample data with a fresh set.',
             style: TextStyle(color: muted, fontSize: 14, height: 1.4)),
         const SizedBox(height: 14),
         FilledButton(
-          onPressed: busy ? null : () => run(Api.addSampleData, (r) => 'Done. ${r['total']} sample learners, ${r['plan_days']} schedule days and ${r['attendance']} attendance records are in place. Pull down on Sadhana or Leaderboard to refresh.'),
+          onPressed: busy ? null : () => run(Api.addSampleData, (r) => 'Done. ${r['total']} sample learners, ${r['plan_days']} schedule days, ${r['attendance']} attendance records, ${r['birthdays']} birthdays and ${r['anniversaries']} anniversaries are in place. Restart the app to see them on Home; pull down on Sadhana or Leaderboard to refresh.'),
           child: const Text('Add sample data'),
         ),
         const SizedBox(height: 10),

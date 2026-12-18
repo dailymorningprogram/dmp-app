@@ -35,6 +35,9 @@ const themeChoices = <ThemeChoice>[
   ThemeChoice('Crimson', Color(0xFFD62850), Color(0xFFFFD54F)),
   ThemeChoice('Sunrise', Color(0xFFE8590C), Color(0xFF26C6B0)),
   ThemeChoice('Violet', Color(0xFF7C3AED), Color(0xFFF9D423)),
+  ThemeChoice('Turmeric', Color(0xFFB87F00), Color(0xFFFFE082)),
+  ThemeChoice('Turquoise', Color(0xFF0097A7), Color(0xFFFF8A65)),
+  ThemeChoice('Rose Pink', Color(0xFFD6247F), Color(0xFFFFC1DD)),
 ];
 const modeNames = ['Light', 'Dark', 'Warm'];
 
@@ -144,4 +147,12 @@ const _monthNames = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Se
 String todayLabel() {
   final n = nowIn(tzMinutes.value);
   return '${_dayNames[n.weekday - 1]}, ${n.day} ${_monthNames[n.month - 1]} ${n.year}';
+}
+
+// e.g. "Tue, 23 Dec" from "2026-12-23".
+String dayShort(String ymd) {
+  final d = DateTime.tryParse(ymd);
+  if (d == null) return ymd;
+  const w = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+  return '${w[d.weekday - 1]}, ${d.day} ${_monthNames[d.month - 1]}';
 }

@@ -232,7 +232,10 @@ class _HomeTabState extends State<HomeTab> {
           return card(
             color: cream,
             padding: EdgeInsets.symmetric(horizontal: 14, vertical: 6),
-            child: Column(children: [for (final i in items) _CelebrationRow(item: i)]),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Padding(padding: EdgeInsets.only(top: 6), child: Text(t('Birthdays and anniversaries'), style: TextStyle(fontWeight: FontWeight.w700, fontSize: 15))),
+              for (final i in items) _CelebrationRow(item: i),
+            ]),
           );
         },
       ),
@@ -325,21 +328,28 @@ class _CelebrationRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final birthday = item['type'] == 'birthday';
     final phone = item['phone']?.toString();
+    final away = (item['days_away'] as num?)?.toInt() ?? 0;
+    final name = item['name'].toString();
+    final first = name.trim().split(' ').first;
     final text = birthday
-        ? 'Hare Krishna! Wishing you a very happy Krishna conscious birthday!'
-        : 'Hare Krishna! Wishing you a very happy Krishna conscious marriage anniversary!';
+        ? 'Hare Krishna $first! Wishing you a very happy Krishna conscious birthday! May Lord Krishna shower His blessings on you always.'
+        : 'Hare Krishna $first! Wishing you a very happy Krishna conscious marriage anniversary! May Radha Krishna bless your family.';
+    final kind = t(birthday ? 'Birthday' : 'Anniversary');
+    final when = away == 0 ? t('Today') : '${dayShort(item['date'].toString())} · ${t('In')} $away ${t('days')}';
     return Padding(
-      padding: EdgeInsets.symmetric(vertical: 4),
+      padding: EdgeInsets.symmetric(vertical: 5),
       child: Row(children: [
+        Avatar(userId: (item['id'] as num?)?.toInt() ?? 0, name: name, hasPhoto: item['has_photo'] == 1 || item['has_photo'] == true, size: 38),
+        SizedBox(width: 10),
         Expanded(
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text(t(birthday ? 'Birthday today' : 'Anniversary today'), style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14)),
-            Text(item['name'].toString(), style: TextStyle(fontSize: 14)),
+            Text(name, style: TextStyle(fontSize: 14.5, fontWeight: FontWeight.w700), maxLines: 1, overflow: TextOverflow.ellipsis),
+            Text('${birthday ? '🎂' : '💐'} $kind · $when', style: TextStyle(fontSize: 12.5, color: muted)),
           ]),
         ),
-        if (phone != null)
+        if (phone != null && away == 0)
           FilledButton.icon(
-            style: FilledButton.styleFrom(backgroundColor: Color(0xFF0F7A40)),
+            style: FilledButton.styleFrom(backgroundColor: Color(0xFF0F7A40), foregroundColor: Colors.white, minimumSize: Size(0, 38)),
             onPressed: () => launchUrl(Uri.parse('https://wa.me/$phone?text=${Uri.encodeComponent(text)}'), mode: LaunchMode.externalApplication),
             icon: Icon(Icons.chat_bubble_outline, size: 18),
             label: Text(t('Send wishes')),

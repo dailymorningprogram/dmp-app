@@ -364,3 +364,27 @@ class _LinkTextState extends State<LinkText> {
     return Text.rich(TextSpan(style: base, children: spans));
   }
 }
+
+// A friendly message when something could not be loaded, with a button to try again.
+class ErrorCard extends StatelessWidget {
+  final String message;
+  final VoidCallback? onRetry;
+  const ErrorCard(this.message, {super.key, this.onRetry});
+  @override
+  Widget build(BuildContext context) {
+    return card(
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          const Icon(Icons.error_outline, color: Color(0xFFC0392B), size: 22),
+          const SizedBox(width: 10),
+          Expanded(child: Text(message, style: const TextStyle(fontSize: 14, height: 1.4))),
+        ]),
+        if (onRetry != null)
+          Align(
+            alignment: Alignment.centerRight,
+            child: TextButton.icon(onPressed: onRetry, icon: const Icon(Icons.refresh, size: 18), label: const Text('Try again')),
+          ),
+      ]),
+    );
+  }
+}

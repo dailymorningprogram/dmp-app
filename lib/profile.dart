@@ -58,7 +58,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
   late bool shareDates = (u['share_dates'] ?? 1) == 1;
   late bool allowWishes = (u['allow_wishes'] ?? 1) == 1;
 
-  late final Future<Map<String, dynamic>> _progress = widget.first ? Future.value(<String, dynamic>{}) : Api.sadhana(null).catchError((_) => <String, dynamic>{});
+  late final Future<Map<String, dynamic>> _progress = widget.first ? Future.value(<String, dynamic>{}) : Api.sadhana(null, 'all').catchError((_) => <String, dynamic>{});
   String? photoData; // new photo picked this session (base64)
   bool parentOk = false;
   bool busy = false;
@@ -356,18 +356,31 @@ class _ProfileScreenState extends State<ProfileScreen> {
               future: _progress,
               builder: (c, snap) {
                 final d = snap.data ?? <String, dynamic>{};
-                final earned = ((d['badges'] as List?) ?? []).where((b) => b['earned'] == true).length;
-                final stats = [['${d['streak'] ?? 0}', 'day streak'], ['${d['points'] ?? 0}', 'points'], ['$earned', 'badges']];
-                return Wrap(spacing: 18, runSpacing: 2, children: [
+                final hours = ((d['total_minutes'] as num?) ?? 0) / 60;
+                var since = '-';
+                final ms = d['member_since']?.toString();
+                if (ms != null && ms.length >= 7) {
+                  const mo = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+                  final mi = int.tryParse(ms.substring(5, 7)) ?? 1;
+                  since = '${mo[(mi - 1).clamp(0, 11).toInt()]} ${ms.substring(2, 4)}';
+                }
+                final stats = [
+                  [hours.toStringAsFixed(hours >= 10 ? 0 : 1), 'Hours'],
+                  ['${d['days'] ?? 0}', 'Days attended'],
+                  ['${d['programs_joined'] ?? 0}', 'Programs'],
+                  [since, 'Member since'],
+                ];
+                return Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
                   for (final x in stats)
-                    Text.rich(TextSpan(children: [
-                      TextSpan(text: '${x[0]} ', style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 16)),
-                      TextSpan(text: t(x[1]), style: TextStyle(color: muted, fontSize: 13)),
-                    ])),
+                    Expanded(
+                      child: Column(children: [
+                        FittedBox(fit: BoxFit.scaleDown, child: Text(x[0], style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 17))),
+                        Text(t(x[1]), textAlign: TextAlign.center, style: TextStyle(color: muted, fontSize: 11.5)),
+                      ]),
+                    ),
                 ]);
               },
             ),
-            Text(t('Points, badges and standing grow as you attend classes.'), style: TextStyle(color: muted, fontSize: 12)),
           ]),
         ),
         if (widget.isSuper) ...[

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import 'api.dart';
 import 'feedback.dart';
 import 'main.dart';
 import 'privacy_text.dart';
@@ -13,6 +14,8 @@ class SettingsScreen extends StatefulWidget {
 }
 
 class _SettingsScreenState extends State<SettingsScreen> {
+  late final Future<Map<String, dynamic>> _health = Api.health();
+
   Widget _link(String label, IconData icon, VoidCallback onTap) {
     return GestureDetector(
       behavior: HitTestBehavior.opaque,
@@ -110,24 +113,28 @@ class _SettingsScreenState extends State<SettingsScreen> {
               valueListenable: modeIndex,
               builder: (c2, md, _) => Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 _title('Colour theme'),
-                Wrap(spacing: 12, runSpacing: 8, children: [
+                Row(children: [
                   for (var i = 0; i < themeChoices.length; i++)
-                    GestureDetector(
-                      onTap: () => applyLook(i, md),
-                      child: Container(
-                        width: 44,
-                        height: 44,
-                        decoration: BoxDecoration(
-                          shape: BoxShape.circle,
-                          color: themeChoices[i].primary,
-                          border: Border.all(color: i == th ? ink : Colors.transparent, width: 3),
-                        ),
-                        alignment: Alignment.center,
-                        child: Container(
-                          width: i == th ? 16 : 14,
-                          height: i == th ? 16 : 14,
-                          decoration: BoxDecoration(shape: BoxShape.circle, color: themeChoices[i].accent),
-                          child: i == th ? const Icon(Icons.check, size: 12, color: Color(0xFF1B1D29)) : null,
+                    Expanded(
+                      child: Center(
+                        child: GestureDetector(
+                          onTap: () => applyLook(i, md),
+                          child: Container(
+                            width: 32,
+                            height: 32,
+                            decoration: BoxDecoration(
+                              shape: BoxShape.circle,
+                              color: themeChoices[i].primary,
+                              border: Border.all(color: i == th ? ink : Colors.transparent, width: 2.5),
+                            ),
+                            alignment: Alignment.center,
+                            child: Container(
+                              width: i == th ? 14 : 11,
+                              height: i == th ? 14 : 11,
+                              decoration: BoxDecoration(shape: BoxShape.circle, color: themeChoices[i].accent),
+                              child: i == th ? const Icon(Icons.check, size: 10, color: Color(0xFF1B1D29)) : null,
+                            ),
+                          ),
                         ),
                       ),
                     ),
@@ -180,6 +187,14 @@ class _SettingsScreenState extends State<SettingsScreen> {
         ),
         const SizedBox(height: 16),
         Center(child: Text('Daily Morning Program\nVersion $appVersion (build $buildNumber)', textAlign: TextAlign.center, style: TextStyle(color: muted, fontSize: 13))),
+        FutureBuilder<Map<String, dynamic>>(
+          future: _health,
+          builder: (c, s) {
+            final v = s.data == null ? null : s.data!['version'];
+            final text = s.connectionState != ConnectionState.done ? 'Checking server…' : v != null ? 'Server version: $v' : 'Server version: old or not reachable';
+            return Padding(padding: const EdgeInsets.only(top: 4), child: Center(child: Text(text, style: TextStyle(color: muted, fontSize: 12.5))));
+          },
+        ),
       ],
     );
   }

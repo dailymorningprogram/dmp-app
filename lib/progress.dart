@@ -13,12 +13,67 @@ String hm(num minutes) {
   return h > 0 ? '${h}h ${two(m)}m' : '${m}m';
 }
 
+const periods = <List<String>>[
+  ['7', 'Last 7 days'],
+  ['15', 'Last 15 days'],
+  ['30', 'Last 30 days'],
+  ['90', 'Last 90 days'],
+  ['180', 'Last 180 days'],
+  ['365', 'Last 1 year'],
+  ['all', 'Lifetime'],
+];
+
 Future<List<Map<String, dynamic>>> usablePrograms() async {
   final r = await Api.programs();
   return (r['programs'] as List).cast<Map<String, dynamic>>().where((p) => p['status'] == 'approved' || isSuperAdmin).toList();
 }
 
-// ---------- Sadhana: my streak, minutes and weekly chart ----------
+String _plain(Object e) => e.toString();
+
+// Two drop-down boxes side by side: the program, and the time period.
+Widget pickers({
+  required List<Map<String, dynamic>> programs,
+  required bool withAll,
+  required int programId, // 0 means all programs
+  required String period,
+  required ValueChanged<int> onProgram,
+  required ValueChanged<String> onPeriod,
+}) {
+  final progItems = <DropdownMenuItem<int>>[
+    if (withAll) DropdownMenuItem<int>(value: 0, child: Text(t('All programs'), overflow: TextOverflow.ellipsis)),
+    for (final p in programs) DropdownMenuItem<int>(value: p['id'] as int, child: Text(p['name'].toString(), overflow: TextOverflow.ellipsis)),
+  ];
+  final valid = progItems.any((i) => i.value == programId) ? programId : (progItems.isEmpty ? null : progItems.first.value);
+  return Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+    Expanded(
+      flex: 11,
+      child: DropdownButtonFormField<int>(
+        isExpanded: true,
+        value: valid,
+        decoration: InputDecoration(labelText: t('Program')),
+        items: progItems,
+        onChanged: (v) {
+          if (v != null) onProgram(v);
+        },
+      ),
+    ),
+    const SizedBox(width: 8),
+    Expanded(
+      flex: 9,
+      child: DropdownButtonFormField<String>(
+        isExpanded: true,
+        value: period,
+        decoration: InputDecoration(labelText: t('Period')),
+        items: [for (final p in periods) DropdownMenuItem<String>(value: p[0], child: Text(t(p[1]), overflow: TextOverflow.ellipsis))],
+        onChanged: (v) {
+          if (v != null) onPeriod(v);
+        },
+      ),
+    ),
+  ]);
+}
+
+// ---------- Sadhana: my streak, minutes and chart ----------
 class SadhanaTab extends StatefulWidget {
   const SadhanaTab({super.key});
   @override
@@ -27,26 +82,35 @@ class SadhanaTab extends StatefulWidget {
 
 class _SadhanaTabState extends State<SadhanaTab> {
   List<Map<String, dynamic>> list = [];
-  int? sel; // null means all programs together
-  late Future<Map<String, dynamic>> data = Api.sadhana(null);
+  String? listError;
+  int progId = 0; // 0 = all programs together
+  String period = '7';
+  Future<Map<String, dynamic>>? data;
 
   @override
   void initState() {
     super.initState();
-    usablePrograms().then((l) {
-      if (mounted) setState(() => list = l);
-    }).catchError((_) {});
+    _loadPrograms();
+    data = Api.sadhana(null, period);
   }
 
-  int? get pid => sel == null || sel! >= list.length ? null : list[sel!]['id'] as int;
+  Future<void> _loadPrograms() async {
+    try {
+      final l = await usablePrograms();
+      if (mounted) setState(() => list = l);
+    } catch (e) {
+      if (mounted) setState(() => listError = _plain(e));
+    }
+  }
 
-  void pick(int? i) => setState(() {
-        sel = i;
-        data = Api.sadhana(pid);
-      });
+  void _load() => data = Api.sadhana(progId == 0 ? null : progId, period);
 
   Future<void> refresh() async {
-    setState(() => data = Api.sadhana(pid));
+    setState(() {
+      listError = null;
+      _load();
+    });
+    if (list.isEmpty) _loadPrograms();
     try {
       await data;
     } catch (e) {
@@ -54,16 +118,47 @@ class _SadhanaTabState extends State<SadhanaTab> {
     }
   }
 
+  String get periodName => t(periods.firstWhere((p) => p[0] == period, orElse: () => periods.first)[1]);
+
   Widget stat(String value, String label) {
     return Expanded(
       child: card(
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 12),
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 12),
         child: Column(children: [
           FittedBox(fit: BoxFit.scaleDown, child: Text(value, style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w700))),
           const SizedBox(height: 2),
           Text(label, textAlign: TextAlign.center, style: TextStyle(color: muted, fontSize: 12.5)),
         ]),
       ),
+    );
+  }
+
+  Widget chart(List<Map<String, dynamic>> series) {
+    if (series.isEmpty) return Text(t('No attendance yet for this period.'), style: TextStyle(color: muted));
+    final maxMin = series.fold<int>(60, (m, w) => (w['minutes'] as int) > m ? w['minutes'] as int : m);
+    final n = series.length;
+    final step = (n / 7).ceil();
+    return SizedBox(
+      height: 124,
+      child: Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
+        for (var i = 0; i < n; i++)
+          Expanded(
+            child: Column(mainAxisAlignment: MainAxisAlignment.end, children: [
+              if (n <= 10 && (series[i]['minutes'] as int) > 0) Text('${series[i]['minutes']}', style: TextStyle(fontSize: 10, color: muted)),
+              const SizedBox(height: 2),
+              Container(
+                width: n > 20 ? 6 : n > 10 ? 12 : 22,
+                height: ((series[i]['minutes'] as int) / maxMin * 80).clamp(3.0, 80.0).toDouble(),
+                decoration: BoxDecoration(color: (series[i]['minutes'] as int) > 0 ? navy : border, borderRadius: BorderRadius.circular(4)),
+              ),
+              const SizedBox(height: 4),
+              SizedBox(
+                height: 16,
+                child: i % step == 0 ? OverflowBox(maxWidth: 60, child: Text(series[i]['label'].toString(), maxLines: 1, style: TextStyle(fontSize: 10.5, color: muted))) : null,
+              ),
+            ]),
+          ),
+      ]),
     );
   }
 
@@ -74,24 +169,35 @@ class _SadhanaTabState extends State<SadhanaTab> {
       child: ListView(physics: const AlwaysScrollableScrollPhysics(), padding: const EdgeInsets.fromLTRB(20, 16, 20, 20), children: [
         TabHeader(t('Sadhana')),
         const SizedBox(height: 10),
-        if (list.length > 1)
+        if (listError != null)
+          Padding(padding: const EdgeInsets.only(bottom: 10), child: ErrorCard(listError!, onRetry: refresh))
+        else
           Padding(
-            padding: const EdgeInsets.only(bottom: 10),
-            child: Wrap(spacing: 8, runSpacing: 8, children: [
-              Pill(t('All'), sel == null, () => pick(null)),
-              for (var i = 0; i < list.length; i++) Pill(list[i]['name'].toString(), sel == i, () => pick(i)),
-            ]),
+            padding: const EdgeInsets.only(bottom: 12),
+            child: pickers(
+              programs: list,
+              withAll: true,
+              programId: progId,
+              period: period,
+              onProgram: (v) => setState(() {
+                progId = v;
+                _load();
+              }),
+              onPeriod: (v) => setState(() {
+                period = v;
+                _load();
+              }),
+            ),
           ),
         FutureBuilder<Map<String, dynamic>>(
           future: data,
           builder: (c, s) {
             if (s.connectionState != ConnectionState.done) return const Padding(padding: EdgeInsets.all(24), child: Center(child: CircularProgressIndicator()));
-            if (s.hasError) return card(child: Text('${s.error}', style: TextStyle(color: muted)));
+            if (s.hasError) return ErrorCard(_plain(s.error!), onRetry: refresh);
             final d = s.data!;
-            final week = (d['week'] as List).cast<Map<String, dynamic>>();
-            final maxMin = week.fold<int>(60, (m, w) => (w['minutes'] as int) > m ? w['minutes'] as int : m);
-            final badges = (d['badges'] as List).cast<Map<String, dynamic>>();
-            final streak = d['streak'] as int;
+            final series = ((d['series'] as List?) ?? []).cast<Map<String, dynamic>>();
+            final badges = ((d['badges'] as List?) ?? []).cast<Map<String, dynamic>>();
+            final streak = (d['streak'] as num?)?.toInt() ?? 0;
             return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Container(
                 width: double.infinity,
@@ -107,47 +213,25 @@ class _SadhanaTabState extends State<SadhanaTab> {
                     ]),
                   ),
                   Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
-                    Text('${d['points']}', style: TextStyle(fontSize: 26, fontWeight: FontWeight.w700, color: marigold)),
+                    Text('${d['points'] ?? 0}', style: TextStyle(fontSize: 26, fontWeight: FontWeight.w700, color: marigold)),
                     Text(t('points'), style: const TextStyle(color: Color(0xFFE3E6F5), fontSize: 14)),
                   ]),
                 ]),
               ),
               const SizedBox(height: 10),
               Row(children: [
-                stat(hm(d['week_minutes'] as int), t('This week')),
+                stat(hm((d['period_minutes'] as num?) ?? 0), t('Time attended')),
                 const SizedBox(width: 8),
-                stat(hm(d['total_minutes'] as int), t('Total time')),
+                stat('${d['period_days'] ?? 0}', t('Days attended')),
                 const SizedBox(width: 8),
-                stat('${d['month_days']}', t('Days this month')),
+                stat('${d['period_rate'] ?? 0}%', t('Attendance')),
               ]),
               const SizedBox(height: 10),
               card(
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Text(t('This week'), style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 15)),
+                  Text('${t('Minutes attended')} · $periodName', style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 15)),
                   const SizedBox(height: 10),
-                  SizedBox(
-                    height: 120,
-                    child: Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
-                      for (final w in week)
-                        Expanded(
-                          child: Column(mainAxisAlignment: MainAxisAlignment.end, children: [
-                            if ((w['minutes'] as int) > 0) Text('${w['minutes']}', style: TextStyle(fontSize: 10.5, color: muted)),
-                            const SizedBox(height: 2),
-                            Container(
-                              width: 22,
-                              height: ((w['minutes'] as int) / maxMin * 80).clamp(4.0, 80.0).toDouble(),
-                              decoration: BoxDecoration(
-                                color: w['future'] == true ? hairline : ((w['minutes'] as int) > 0 ? navy : border),
-                                borderRadius: BorderRadius.circular(5),
-                              ),
-                            ),
-                            const SizedBox(height: 4),
-                            Text(w['label'].toString(), style: TextStyle(fontSize: 12, color: muted)),
-                          ]),
-                        ),
-                    ]),
-                  ),
-                  Text(t('Minutes attended each day.'), style: TextStyle(fontSize: 12, color: muted)),
+                  chart(series),
                 ]),
               ),
               const SizedBox(height: 10),
@@ -192,28 +276,56 @@ class LeaderboardTab extends StatefulWidget {
 
 class _LeaderboardTabState extends State<LeaderboardTab> {
   List<Map<String, dynamic>> list = [];
-  int sel = 0;
-  String period = 'week';
+  String? listError;
+  bool loadingList = true;
+  int progId = 0;
+  String period = '7';
   Future<Map<String, dynamic>>? data;
 
   @override
   void initState() {
     super.initState();
-    usablePrograms().then((l) {
+    _loadPrograms();
+  }
+
+  void _retryPrograms() {
+    setState(() {
+      loadingList = true;
+      listError = null;
+    });
+    _loadPrograms();
+  }
+
+  Future<void> _loadPrograms() async {
+    try {
+      final l = await usablePrograms();
       if (!mounted) return;
       setState(() {
         list = l;
+        loadingList = false;
+        if (l.isNotEmpty && !l.any((p) => p['id'] == progId)) progId = l.first['id'] as int;
         _load();
       });
-    }).catchError((_) {});
+    } catch (e) {
+      if (mounted) {
+        setState(() {
+          listError = _plain(e);
+          loadingList = false;
+        });
+      }
+    }
   }
 
   void _load() {
-    if (list.isEmpty) return;
-    data = Api.leaderboard(list[sel.clamp(0, list.length - 1).toInt()]['id'] as int, period);
+    if (list.isEmpty || progId == 0) return;
+    data = Api.leaderboard(progId, period);
   }
 
   Future<void> refresh() async {
+    if (list.isEmpty) {
+      _retryPrograms();
+      return;
+    }
     setState(_load);
     try {
       await data;
@@ -224,7 +336,7 @@ class _LeaderboardTabState extends State<LeaderboardTab> {
 
   Widget row(Map<String, dynamic> r) {
     final me = r['me'] == true;
-    final rank = r['rank'] as int;
+    final rank = (r['rank'] as num).toInt();
     final medal = rank == 1 ? '🥇' : rank == 2 ? '🥈' : rank == 3 ? '🥉' : '$rank';
     return Container(
       constraints: const BoxConstraints(minHeight: 54),
@@ -232,7 +344,7 @@ class _LeaderboardTabState extends State<LeaderboardTab> {
       decoration: BoxDecoration(color: me ? cream : Colors.transparent, borderRadius: BorderRadius.circular(10)),
       child: Row(children: [
         SizedBox(width: 34, child: Text(medal, style: TextStyle(fontSize: rank <= 3 ? 20 : 15, fontWeight: FontWeight.w700, color: muted))),
-        Avatar(userId: r['id'] as int, name: r['name'].toString(), hasPhoto: r['has_photo'] == 1 || r['has_photo'] == true, size: 36),
+        Avatar(userId: (r['id'] as num).toInt(), name: r['name'].toString(), hasPhoto: r['has_photo'] == 1 || r['has_photo'] == true, size: 36),
         const SizedBox(width: 10),
         Expanded(child: Text(r['name'].toString(), maxLines: 2, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 15, fontWeight: me ? FontWeight.w700 : FontWeight.w400))),
         const SizedBox(width: 8),
@@ -244,6 +356,33 @@ class _LeaderboardTabState extends State<LeaderboardTab> {
     );
   }
 
+  Widget body() {
+    if (loadingList) return const Padding(padding: EdgeInsets.all(24), child: Center(child: CircularProgressIndicator()));
+    if (listError != null) return ErrorCard(listError!, onRetry: _retryPrograms);
+    if (list.isEmpty) return card(child: Text(t('Join a program to see its leaderboard.'), style: TextStyle(color: muted)));
+    return FutureBuilder<Map<String, dynamic>>(
+      future: data,
+      builder: (c, s) {
+        if (s.connectionState != ConnectionState.done) return const Padding(padding: EdgeInsets.all(24), child: Center(child: CircularProgressIndicator()));
+        if (s.hasError) return ErrorCard(_plain(s.error!), onRetry: refresh);
+        final rows = ((s.data!['list'] as List?) ?? []).cast<Map<String, dynamic>>();
+        final me = s.data!['me'] as Map<String, dynamic>?;
+        final meShown = rows.any((r) => r['me'] == true);
+        if (rows.isEmpty) return card(child: Text(t('No attendance yet for this period.'), style: TextStyle(color: muted)));
+        return card(
+          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 6),
+          child: Column(children: [
+            for (final r in rows) row(r),
+            if (me != null && !meShown) ...[
+              Padding(padding: const EdgeInsets.symmetric(vertical: 2), child: Text('· · ·', style: TextStyle(color: muted))),
+              row(me),
+            ],
+          ]),
+        );
+      },
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return RefreshIndicator(
@@ -251,49 +390,25 @@ class _LeaderboardTabState extends State<LeaderboardTab> {
       child: ListView(physics: const AlwaysScrollableScrollPhysics(), padding: const EdgeInsets.fromLTRB(20, 16, 20, 20), children: [
         TabHeader(t('Leaderboard')),
         const SizedBox(height: 10),
-        if (list.length > 1)
+        if (list.isNotEmpty)
           Padding(
-            padding: const EdgeInsets.only(bottom: 8),
-            child: Wrap(spacing: 8, runSpacing: 8, children: [
-              for (var i = 0; i < list.length; i++)
-                Pill(list[i]['name'].toString(), sel == i, () {
-                  sel = i;
-                  refresh();
-                }),
-            ]),
+            padding: const EdgeInsets.only(bottom: 12),
+            child: pickers(
+              programs: list,
+              withAll: false,
+              programId: progId,
+              period: period,
+              onProgram: (v) => setState(() {
+                progId = v;
+                _load();
+              }),
+              onPeriod: (v) => setState(() {
+                period = v;
+                _load();
+              }),
+            ),
           ),
-        Wrap(spacing: 8, runSpacing: 8, children: [
-          for (final p in const [['week', 'This week'], ['month', 'This month'], ['all', 'All time']])
-            Pill(t(p[1]), period == p[0], () {
-              period = p[0];
-              refresh();
-            }),
-        ]),
-        const SizedBox(height: 12),
-        if (list.isEmpty)
-          card(child: Text(t('Join a program to see its leaderboard.'), style: TextStyle(color: muted)))
-        else
-          FutureBuilder<Map<String, dynamic>>(
-            future: data,
-            builder: (c, s) {
-              if (s.connectionState != ConnectionState.done) return const Padding(padding: EdgeInsets.all(24), child: Center(child: CircularProgressIndicator()));
-              if (s.hasError) return card(child: Text('${s.error}', style: TextStyle(color: muted)));
-              final rows = (s.data!['list'] as List).cast<Map<String, dynamic>>();
-              final me = s.data!['me'] as Map<String, dynamic>?;
-              final meShown = rows.any((r) => r['me'] == true);
-              if (rows.isEmpty) return card(child: Text(t('No attendance yet for this period.'), style: TextStyle(color: muted)));
-              return card(
-                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 6),
-                child: Column(children: [
-                  for (final r in rows) row(r),
-                  if (me != null && !meShown) ...[
-                    Padding(padding: const EdgeInsets.symmetric(vertical: 2), child: Text('· · ·', style: TextStyle(color: muted))),
-                    row(me),
-                  ],
-                ]),
-              );
-            },
-          ),
+        body(),
       ]),
     );
   }

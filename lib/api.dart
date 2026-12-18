@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:typed_data';
 import 'package:firebase_auth/firebase_auth.dart';
@@ -19,32 +20,37 @@ class Api {
     final token = await user.getIdToken();
     final uri = Uri.parse('$base$path');
     final headers = {'Authorization': 'Bearer $token', 'Content-Type': 'application/json'};
-    http.Response r;
-    try {
+    Future<http.Response> send() {
       switch (method) {
         case 'POST':
-          r = await http.post(uri, headers: headers, body: jsonEncode(body ?? {}));
-          break;
+          return http.post(uri, headers: headers, body: jsonEncode(body ?? {}));
         case 'PUT':
-          r = await http.put(uri, headers: headers, body: jsonEncode(body ?? {}));
-          break;
+          return http.put(uri, headers: headers, body: jsonEncode(body ?? {}));
         case 'DELETE':
-          r = await http.delete(uri, headers: headers);
-          break;
+          return http.delete(uri, headers: headers);
         default:
-          r = await http.get(uri, headers: headers);
+          return http.get(uri, headers: headers);
       }
+    }
+
+    http.Response r;
+    try {
+      r = await send().timeout(const Duration(seconds: 30));
+    } on TimeoutException {
+      throw ApiError('The server is taking too long to answer. Please try again in a moment.');
     } catch (e) {
-      throw ApiError('Cannot reach the server. Please check your internet.');
+      throw ApiError('Cannot reach the server. Please check your internet. (${e.runtimeType})');
     }
     Map<String, dynamic> data = {};
     if (r.body.isNotEmpty) {
       try {
         data = jsonDecode(r.body) as Map<String, dynamic>;
       } catch (e) {
+        if (r.statusCode == 404) throw ApiError('This feature is not on the server yet. The server needs the latest update.');
         throw ApiError('Unexpected reply from the server (${r.statusCode}).');
       }
     }
+    if (data['unknown'] == true) throw ApiError('This feature is not on the server yet. The server needs the latest update.');
     if (r.statusCode >= 400) throw ApiError(data['error']?.toString() ?? 'Error ${r.statusCode}');
     return data;
   }
@@ -70,7 +76,18 @@ class Api {
   static Future<Map<String, dynamic>> copySchedule(int id, String start, String end, List<Map<String, dynamic>> items) =>
       _call('POST', '/api/programs/$id/schedule-copy', body: {'start': start, 'end': end, 'items': items});
   static Future<Map<String, dynamic>> leaderboard(int pid, String period) => _call('GET', '/api/leaderboard?program_id=$pid&period=$period');
-  static Future<Map<String, dynamic>> sadhana(int? pid) => _call('GET', pid == null ? '/api/sadhana' : '/api/sadhana?program_id=$pid');
+  static Future<Map<String, dynamic>> sadhana(int? pid, String period) =>
+      _call('GET', pid == null ? '/api/sadhana?period=$period' : '/api/sadhana?program_id=$pid&period=$period');
+
+  // Which version of the server is running (no sign-in needed).
+  static Future<Map<String, dynamic>> health() async {
+    try {
+      final r = await http.get(Uri.parse('$base/api/health')).timeout(const Duration(seconds: 10));
+      return jsonDecode(r.body) as Map<String, dynamic>;
+    } catch (e) {
+      return <String, dynamic>{};
+    }
+  }
   static Future<Map<String, dynamic>> addSampleData() => _call('POST', '/api/admin/sample-data');
   static Future<Map<String, dynamic>> removeSampleData() => _call('DELETE', '/api/admin/sample-data');
 
