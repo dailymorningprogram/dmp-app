@@ -1,11 +1,15 @@
+import 'dart:typed_data';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:http/http.dart' as http;
 import 'package:url_launcher/url_launcher.dart';
 import 'package:webview_flutter/webview_flutter.dart';
 
 import 'api.dart';
 import 'i18n.dart';
 import 'main.dart';
+import 'pdf_view.dart';
 import 'programs.dart';
 import 'ui.dart';
 import 'yt_player.dart';
@@ -80,15 +84,15 @@ class _CoursePageState extends State<CoursePage> {
       context: context,
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setD) => AlertDialog(
-          title: const Text('Add a recording'),
+          title: Text('Add a recording'),
           content: SingleChildScrollView(
             child: Column(mainAxisSize: MainAxisSize.min, children: [
-              TextField(controller: title, decoration: const InputDecoration(labelText: 'Title')),
-              const SizedBox(height: 8),
-              TextField(controller: speaker, decoration: const InputDecoration(labelText: 'Speaker')),
-              const SizedBox(height: 8),
-              TextField(controller: link, keyboardType: TextInputType.url, decoration: const InputDecoration(labelText: 'YouTube link')),
-              const SizedBox(height: 8),
+              TextField(controller: title, decoration: InputDecoration(labelText: 'Title')),
+              SizedBox(height: 8),
+              TextField(controller: speaker, decoration: InputDecoration(labelText: 'Speaker')),
+              SizedBox(height: 8),
+              TextField(controller: link, keyboardType: TextInputType.url, decoration: InputDecoration(labelText: 'YouTube link')),
+              SizedBox(height: 8),
               OutlinedButton(
                 onPressed: () async {
                   final d = await showDatePicker(context: ctx, initialDate: DateTime.now(), firstDate: DateTime(2015), lastDate: DateTime.now());
@@ -120,14 +124,14 @@ class _CoursePageState extends State<CoursePage> {
     final ok = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('Add a document'),
+        title: Text('Add a document'),
         content: SingleChildScrollView(
           child: Column(mainAxisSize: MainAxisSize.min, children: [
-            TextField(controller: title, decoration: const InputDecoration(labelText: 'Title')),
-            const SizedBox(height: 8),
-            TextField(controller: link, keyboardType: TextInputType.url, decoration: const InputDecoration(labelText: 'Link of the file (Google Drive, PDF, slides)')),
-            const SizedBox(height: 8),
-            const Text('Upload the file to Google Drive, set sharing to "Anyone with the link", and paste that link here.', style: TextStyle(fontSize: 12, color: muted)),
+            TextField(controller: title, decoration: InputDecoration(labelText: 'Title')),
+            SizedBox(height: 8),
+            TextField(controller: link, keyboardType: TextInputType.url, decoration: InputDecoration(labelText: 'Link of the file (Google Drive, PDF, slides)')),
+            SizedBox(height: 8),
+            Text('Upload the file to Google Drive, set sharing to "Anyone with the link", and paste that link here.', style: TextStyle(fontSize: 12, color: muted)),
           ]),
         ),
         actions: [
@@ -152,10 +156,10 @@ class _CoursePageState extends State<CoursePage> {
       children: [
         Row(children: [
           Expanded(child: _tabBtn('Recordings')),
-          const SizedBox(width: 8),
+          SizedBox(width: 8),
           Expanded(child: _tabBtn('Materials')),
         ]),
-        const SizedBox(height: 12),
+        SizedBox(height: 12),
         if (tab == 'Recordings') ..._recordings(),
         if (tab == 'Materials') ..._materials(),
       ],
@@ -169,7 +173,7 @@ class _CoursePageState extends State<CoursePage> {
       child: Container(
         height: 44,
         alignment: Alignment.center,
-        decoration: BoxDecoration(color: sel ? navy : Colors.white, border: Border.all(color: border), borderRadius: BorderRadius.circular(22)),
+        decoration: BoxDecoration(color: sel ? navy : surface, border: Border.all(color: border), borderRadius: BorderRadius.circular(22)),
         child: Text(t(x), style: TextStyle(fontWeight: FontWeight.w700, fontSize: 15, color: sel ? Colors.white : ink)),
       ),
     );
@@ -180,69 +184,59 @@ class _CoursePageState extends State<CoursePage> {
     return [
       if (yt != null)
         Container(
-          decoration: BoxDecoration(color: const Color(0xFF14172A), borderRadius: BorderRadius.circular(12)),
+          decoration: BoxDecoration(color: surface, borderRadius: BorderRadius.circular(14)),
           clipBehavior: Clip.antiAlias,
-          child: Column(children: [
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-              child: Row(children: [
-                Expanded(child: Text(_nowTitle, style: const TextStyle(color: Colors.white, fontSize: 13), maxLines: 1, overflow: TextOverflow.ellipsis)),
-                GestureDetector(
-                  onTap: () => launchUrl(Uri.parse(_nowUrl), mode: LaunchMode.externalApplication),
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
-                    decoration: BoxDecoration(border: Border.all(color: Colors.white), borderRadius: BorderRadius.circular(14)),
-                    child: Text(t('Watch on YouTube'), style: const TextStyle(color: Colors.white, fontSize: 12)),
-                  ),
-                ),
-              ]),
-            ),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             AspectRatio(aspectRatio: 16 / 9, child: WebViewWidget(key: _playerKey, controller: yt.web)),
             ValueListenableBuilder<String?>(
               valueListenable: yt.error,
               builder: (c, e, _) => e == null
                   ? const SizedBox.shrink()
                   : Padding(
-                      padding: const EdgeInsets.all(8),
+                      padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
                       child: Text(
-                        'YouTube could not play this video here (code $e). The owner may have turned off playing it outside YouTube. Tap "Watch on YouTube".',
-                        style: const TextStyle(color: Color(0xFFFFC9C0), fontSize: 13),
+                        'YouTube could not play this video here (code $e). The owner may have turned off playing it outside YouTube. Tap the YouTube icon below to watch it there.',
+                        style: const TextStyle(color: Color(0xFFC0392B), fontSize: 13),
                       ),
                     ),
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
+              child: Text(_nowTitle, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700), maxLines: 2, overflow: TextOverflow.ellipsis),
             ),
             _controls(yt),
           ]),
         ),
-      if (yt != null) const SizedBox(height: 10),
+      if (yt != null) SizedBox(height: 10),
       FutureBuilder<Map<String, dynamic>>(
         future: _recs,
         builder: (c, s) {
-          if (s.connectionState != ConnectionState.done) return const LinearProgressIndicator();
+          if (s.connectionState != ConnectionState.done) return LinearProgressIndicator();
           if (s.hasError) return Text('${s.error}');
           final list = (s.data!['recordings'] as List).cast<Map<String, dynamic>>();
           return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             if (widget.canManage)
               Align(alignment: Alignment.centerRight, child: OutlinedButton(onPressed: addRecording, child: Text('+ ${t('Add')}'))),
-            if (list.isEmpty) const Padding(padding: EdgeInsets.all(8), child: Text('No recordings yet.', style: TextStyle(color: muted))),
+            if (list.isEmpty) Padding(padding: EdgeInsets.all(8), child: Text('No recordings yet.', style: TextStyle(color: muted))),
             for (final r in list)
               GestureDetector(
                 onTap: () => play(r),
                 child: Container(
-                  margin: const EdgeInsets.only(top: 8),
-                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-                  constraints: const BoxConstraints(minHeight: 56),
-                  decoration: BoxDecoration(color: _playingId == r['id'] ? cream : Colors.white, borderRadius: BorderRadius.circular(12)),
+                  margin: EdgeInsets.only(top: 8),
+                  padding: EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                  constraints: BoxConstraints(minHeight: 56),
+                  decoration: BoxDecoration(color: _playingId == r['id'] ? cream : surface, borderRadius: BorderRadius.circular(12)),
                   child: Row(children: [
                     Expanded(
                       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                        Text(r['title'].toString(), style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700)),
-                        Text('${r['rec_date'] ?? ''}${(r['speaker'] ?? '').toString().isEmpty ? '' : ' · ${r['speaker']}'}', style: const TextStyle(color: muted, fontSize: 13)),
+                        Text(r['title'].toString(), style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700)),
+                        Text('${r['rec_date'] ?? ''}${(r['speaker'] ?? '').toString().isEmpty ? '' : ' · ${r['speaker']}'}', style: TextStyle(color: muted, fontSize: 13)),
                       ]),
                     ),
-                    const Icon(Icons.play_circle_outline, color: navy),
+                    Icon(Icons.play_circle_outline, color: titleInk),
                     if (widget.canManage)
                       IconButton(
-                        icon: const Icon(Icons.delete_outline, color: muted, size: 20),
+                        icon: Icon(Icons.delete_outline, color: muted, size: 20),
                         onPressed: () async {
                           if (!await confirm(context, 'Delete this recording?')) return;
                           try {
@@ -263,24 +257,77 @@ class _CoursePageState extends State<CoursePage> {
     ];
   }
 
-  // Our own buttons, placed below the video (YouTube does not allow anything on top of it).
+  String _fmt(double sec) {
+    final s = sec.isNaN || sec < 0 ? 0 : sec.floor();
+    final h = s ~/ 3600;
+    final m = (s % 3600) ~/ 60;
+    final r = s % 60;
+    return h > 0 ? '$h:${two(m)}:${two(r)}' : '$m:${two(r)}';
+  }
+
+  double? _drag;
+
+  // Standard player controls, placed below the video (YouTube does not allow anything on top of it).
   Widget _controls(YtController yt) {
-    Widget b(String label, VoidCallback f) => TextButton(
-          style: TextButton.styleFrom(foregroundColor: Colors.white, minimumSize: const Size(40, 40), padding: const EdgeInsets.symmetric(horizontal: 6)),
-          onPressed: f,
-          child: Text(label, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13)),
-        );
-    return Wrap(alignment: WrapAlignment.center, children: [
-      b('−10s', () => yt.seekBy(-10)),
-      b('Play', yt.play),
-      b('Pause', yt.pause),
-      b('+10s', () => yt.seekBy(10)),
-      b('0.75x', () => yt.rate(0.75)),
-      b('1x', () => yt.rate(1.0)),
-      b('1.5x', () => yt.rate(1.5)),
-      b('2x', () => yt.rate(2.0)),
-      b('Full screen', () => setFullscreen(true)),
-    ]);
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(8, 0, 8, 6),
+      child: Column(children: [
+        ValueListenableBuilder<double>(
+          valueListenable: yt.dur,
+          builder: (c, d, _) => ValueListenableBuilder<double>(
+            valueListenable: yt.pos,
+            builder: (c2, p, _) {
+              final shown = (_drag ?? p).clamp(0.0, d > 0 ? d : 1.0).toDouble();
+              return Row(children: [
+                SizedBox(width: 44, child: Text(_fmt(shown), style: TextStyle(fontSize: 12, color: muted))),
+                Expanded(
+                  child: Slider(
+                    value: d > 0 ? shown : 0.0,
+                    max: d > 0 ? d : 1.0,
+                    activeColor: titleInk,
+                    onChanged: d > 0 ? (v) => setState(() => _drag = v) : null,
+                    onChangeEnd: (v) {
+                      yt.seekTo(v);
+                      setState(() => _drag = null);
+                    },
+                  ),
+                ),
+                SizedBox(width: 44, child: Text(_fmt(d), textAlign: TextAlign.right, style: TextStyle(fontSize: 12, color: muted))),
+              ]);
+            },
+          ),
+        ),
+        Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
+          ValueListenableBuilder<double>(
+            valueListenable: yt.speed,
+            builder: (c, sp, _) => PopupMenuButton<double>(
+              tooltip: 'Speed',
+              onSelected: yt.rate,
+              itemBuilder: (_) => [for (final r in [0.75, 1.0, 1.25, 1.5, 2.0]) PopupMenuItem<double>(value: r, child: Text('${r}x'))],
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                decoration: BoxDecoration(border: Border.all(color: border), borderRadius: BorderRadius.circular(16)),
+                child: Text('${sp}x', style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13)),
+              ),
+            ),
+          ),
+          IconButton(tooltip: 'Back 10 seconds', iconSize: 30, onPressed: () => yt.seekBy(-10), icon: const Icon(Icons.replay_10)),
+          ValueListenableBuilder<bool>(
+            valueListenable: yt.playing,
+            builder: (c, pl, _) => IconButton(
+              tooltip: pl ? 'Pause' : 'Play',
+              iconSize: 40,
+              style: IconButton.styleFrom(backgroundColor: navy, foregroundColor: Colors.white),
+              onPressed: yt.toggle,
+              icon: Icon(pl ? Icons.pause : Icons.play_arrow),
+            ),
+          ),
+          IconButton(tooltip: 'Forward 10 seconds', iconSize: 30, onPressed: () => yt.seekBy(10), icon: const Icon(Icons.forward_10)),
+          IconButton(tooltip: 'Watch on YouTube', onPressed: () => launchUrl(Uri.parse(_nowUrl), mode: LaunchMode.externalApplication), icon: const Icon(Icons.open_in_new)),
+          IconButton(tooltip: 'Full screen', onPressed: () => setFullscreen(true), icon: const Icon(Icons.fullscreen)),
+        ]),
+      ]),
+    );
   }
 
   List<Widget> _materials() {
@@ -288,30 +335,30 @@ class _CoursePageState extends State<CoursePage> {
       FutureBuilder<Map<String, dynamic>>(
         future: _mats,
         builder: (c, s) {
-          if (s.connectionState != ConnectionState.done) return const LinearProgressIndicator();
+          if (s.connectionState != ConnectionState.done) return LinearProgressIndicator();
           if (s.hasError) return Text('${s.error}');
           final list = (s.data!['materials'] as List).cast<Map<String, dynamic>>();
           return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             if (widget.canManage)
               Align(alignment: Alignment.centerRight, child: OutlinedButton(onPressed: addMaterial, child: Text('+ ${t('Add')}'))),
-            if (list.isEmpty) const Padding(padding: EdgeInsets.all(8), child: Text('No documents yet.', style: TextStyle(color: muted))),
+            if (list.isEmpty) Padding(padding: EdgeInsets.all(8), child: Text('No documents yet.', style: TextStyle(color: muted))),
             if (list.isNotEmpty)
               card(
-                padding: const EdgeInsets.symmetric(horizontal: 16),
+                padding: EdgeInsets.symmetric(horizontal: 16),
                 child: Column(children: [
                   for (var i = 0; i < list.length; i++)
                     GestureDetector(
                       behavior: HitTestBehavior.opaque,
                       onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => DocViewer(title: list[i]['title'].toString(), url: list[i]['url'].toString()))),
                       child: Container(
-                        constraints: const BoxConstraints(minHeight: 54),
-                        decoration: BoxDecoration(border: i == list.length - 1 ? null : const Border(bottom: BorderSide(color: Color(0xFFECE9E0)))),
+                        constraints: BoxConstraints(minHeight: 54),
+                        decoration: BoxDecoration(border: i == list.length - 1 ? null : Border(bottom: BorderSide(color: hairline))),
                         child: Row(children: [
-                          Expanded(child: Text(list[i]['title'].toString(), style: const TextStyle(fontSize: 15))),
-                          const Text('›', style: TextStyle(color: muted, fontSize: 20)),
+                          Expanded(child: Text(list[i]['title'].toString(), style: TextStyle(fontSize: 15))),
+                          Text('›', style: TextStyle(color: muted, fontSize: 20)),
                           if (widget.canManage)
                             IconButton(
-                              icon: const Icon(Icons.delete_outline, color: muted, size: 20),
+                              icon: Icon(Icons.delete_outline, color: muted, size: 20),
                               onPressed: () async {
                                 if (!await confirm(context, 'Delete this document?')) return;
                                 try {
@@ -344,11 +391,16 @@ class _CoursePageState extends State<CoursePage> {
           right: 8,
           child: SafeArea(
             child: Row(children: [
-              TextButton(style: TextButton.styleFrom(backgroundColor: Colors.black54, foregroundColor: Colors.white), onPressed: () => yt.seekBy(-10), child: const Text('−10s')),
+              IconButton(style: IconButton.styleFrom(backgroundColor: Colors.black54, foregroundColor: Colors.white), onPressed: () => yt.seekBy(-10), icon: const Icon(Icons.replay_10)),
               const SizedBox(width: 6),
-              TextButton(style: TextButton.styleFrom(backgroundColor: Colors.black54, foregroundColor: Colors.white), onPressed: () => yt.seekBy(10), child: const Text('+10s')),
+              ValueListenableBuilder<bool>(
+                valueListenable: yt.playing,
+                builder: (c, pl, _) => IconButton(style: IconButton.styleFrom(backgroundColor: Colors.black54, foregroundColor: Colors.white), onPressed: yt.toggle, icon: Icon(pl ? Icons.pause : Icons.play_arrow)),
+              ),
               const SizedBox(width: 6),
-              TextButton(style: TextButton.styleFrom(backgroundColor: Colors.black54, foregroundColor: Colors.white), onPressed: () => setFullscreen(false), child: const Text('Exit full screen')),
+              IconButton(style: IconButton.styleFrom(backgroundColor: Colors.black54, foregroundColor: Colors.white), onPressed: () => yt.seekBy(10), icon: const Icon(Icons.forward_10)),
+              const SizedBox(width: 6),
+              IconButton(style: IconButton.styleFrom(backgroundColor: Colors.black54, foregroundColor: Colors.white), onPressed: () => setFullscreen(false), icon: const Icon(Icons.fullscreen_exit)),
             ]),
           ),
         ),
@@ -368,7 +420,8 @@ class _CoursePageState extends State<CoursePage> {
   }
 }
 
-// Opens a document inside the app.
+// Opens a document inside the app. PDFs (and Google Docs / Slides, which are turned into PDFs) open in our own
+// viewer with pinch zoom and page jump; anything else opens in a web view.
 class DocViewer extends StatefulWidget {
   final String title;
   final String url;
@@ -380,6 +433,8 @@ class DocViewer extends StatefulWidget {
 class _DocViewerState extends State<DocViewer> {
   late final WebViewController _c;
   bool landscape = false;
+  bool loading = true;
+  Uint8List? pdf;
 
   static String viewerUrl(String u) {
     final f = RegExp(r'drive\.google\.com/file/d/([^/?]+)').firstMatch(u);
@@ -389,13 +444,53 @@ class _DocViewerState extends State<DocViewer> {
     return 'https://docs.google.com/gview?embedded=1&url=${Uri.encodeComponent(u)}';
   }
 
+  // Where the PDF bytes can be downloaded from, if this link is (or can become) a PDF.
+  static String? pdfSource(String u) {
+    final f = RegExp(r'drive\.google\.com/file/d/([^/?]+)').firstMatch(u);
+    if (f != null) return 'https://drive.google.com/uc?export=download&id=${f[1]}';
+    final id = RegExp(r'drive\.google\.com/(?:open|uc)\?(?:.*&)?id=([^&]+)').firstMatch(u);
+    if (id != null) return 'https://drive.google.com/uc?export=download&id=${id[1]}';
+    final doc = RegExp(r'docs\.google\.com/document/d/([^/?]+)').firstMatch(u);
+    if (doc != null) return 'https://docs.google.com/document/d/${doc[1]}/export?format=pdf';
+    final ppt = RegExp(r'docs\.google\.com/presentation/d/([^/?]+)').firstMatch(u);
+    if (ppt != null) return 'https://docs.google.com/presentation/d/${ppt[1]}/export/pdf';
+    if (Uri.tryParse(u)?.path.toLowerCase().endsWith('.pdf') ?? false) return u;
+    return null;
+  }
+
+  static const _viewportJs =
+      "(function(){var m=document.querySelector('meta[name=viewport]');if(!m){m=document.createElement('meta');m.name='viewport';document.head.appendChild(m);}m.content='width=device-width, initial-scale=1, minimum-scale=1, maximum-scale=6, user-scalable=yes';})();";
+
   @override
   void initState() {
     super.initState();
     _c = WebViewController()
       ..setJavaScriptMode(JavaScriptMode.unrestricted)
       ..enableZoom(true)
+      ..setNavigationDelegate(NavigationDelegate(onPageFinished: (_) => _c.runJavaScript(_viewportJs)))
       ..loadRequest(Uri.parse(viewerUrl(widget.url)));
+    _tryPdf();
+  }
+
+  Future<void> _tryPdf() async {
+    final src = pdfSource(widget.url);
+    if (src == null) {
+      if (mounted) setState(() => loading = false);
+      return;
+    }
+    try {
+      final r = await http.get(Uri.parse(src)).timeout(const Duration(seconds: 40));
+      final b = r.bodyBytes;
+      final isPdf = r.statusCode == 200 && b.length > 8 && b[0] == 0x25 && b[1] == 0x50 && b[2] == 0x44 && b[3] == 0x46;
+      if (mounted) {
+        setState(() {
+          pdf = isPdf ? b : null;
+          loading = false;
+        });
+      }
+    } catch (e) {
+      if (mounted) setState(() => loading = false);
+    }
   }
 
   @override
@@ -417,12 +512,16 @@ class _DocViewerState extends State<DocViewer> {
       appBar: AppBar(
         title: Text(widget.title, style: const TextStyle(fontSize: 16)),
         actions: [
-          IconButton(tooltip: 'Rotate', icon: const Icon(Icons.screen_rotation), onPressed: rotate),
-          IconButton(tooltip: 'Reload', icon: const Icon(Icons.refresh), onPressed: () => _c.reload()),
-          IconButton(tooltip: 'Open outside the app', icon: const Icon(Icons.open_in_new), onPressed: () => launchUrl(Uri.parse(widget.url), mode: LaunchMode.externalApplication)),
+          IconButton(tooltip: 'Rotate screen', icon: const Icon(Icons.screen_rotation), onPressed: rotate),
+          if (pdf == null) IconButton(tooltip: 'Reload', icon: const Icon(Icons.refresh), onPressed: () => _c.reload()),
+          IconButton(tooltip: 'Open in another app', icon: const Icon(Icons.open_in_new), onPressed: () => launchUrl(Uri.parse(widget.url), mode: LaunchMode.externalApplication)),
         ],
       ),
-      body: WebViewWidget(controller: _c),
+      body: loading
+          ? const Center(child: CircularProgressIndicator())
+          : pdf != null
+              ? PdfPane(bytes: pdf!)
+              : WebViewWidget(controller: _c),
     );
   }
 }

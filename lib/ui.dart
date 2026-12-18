@@ -1,20 +1,24 @@
+import 'dart:typed_data';
+
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import 'api.dart';
 import 'i18n.dart';
 import 'main.dart';
 import 'notifications.dart';
 
-TextStyle heading(double size) => GoogleFonts.marcellus(fontSize: size, color: navy, fontWeight: FontWeight.w400);
+TextStyle heading(double size) => GoogleFonts.marcellus(fontSize: size, color: titleInk, fontWeight: FontWeight.w400);
 
 void toast(BuildContext context, String m) => ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(m)));
 
-Widget card({required Widget child, Color color = Colors.white, EdgeInsets padding = const EdgeInsets.all(16), double radius = 16}) {
+Widget card({required Widget child, Color? color, EdgeInsets padding = const EdgeInsets.all(16), double radius = 16}) {
   return Container(
     width: double.infinity,
     padding: padding,
-    decoration: BoxDecoration(color: color, borderRadius: BorderRadius.circular(radius)),
+    decoration: BoxDecoration(color: color ?? surface, borderRadius: BorderRadius.circular(radius)),
     child: child,
   );
 }
@@ -31,10 +35,10 @@ class Pill extends StatelessWidget {
       onTap: onTap,
       child: Container(
         height: 44,
-        padding: const EdgeInsets.symmetric(horizontal: 16),
+        padding: EdgeInsets.symmetric(horizontal: 16),
         alignment: Alignment.center,
         decoration: BoxDecoration(
-          color: selected ? navy : Colors.white,
+          color: selected ? navy : surface,
           border: Border.all(color: border),
           borderRadius: BorderRadius.circular(22),
         ),
@@ -56,7 +60,7 @@ class RoundBtn extends StatelessWidget {
         width: 44,
         height: 44,
         alignment: Alignment.center,
-        decoration: BoxDecoration(color: Colors.white, border: Border.all(color: border), borderRadius: BorderRadius.circular(22)),
+        decoration: BoxDecoration(color: surface, border: Border.all(color: border), borderRadius: BorderRadius.circular(22)),
         child: child,
       ),
     );
@@ -74,10 +78,10 @@ class LangButton extends StatelessWidget {
       },
       child: Container(
         height: 44,
-        padding: const EdgeInsets.symmetric(horizontal: 10),
+        padding: EdgeInsets.symmetric(horizontal: 10),
         alignment: Alignment.center,
-        decoration: BoxDecoration(color: Colors.white, border: Border.all(color: border), borderRadius: BorderRadius.circular(22)),
-        child: const Text('EN | हिं', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14)),
+        decoration: BoxDecoration(color: surface, border: Border.all(color: border), borderRadius: BorderRadius.circular(22)),
+        child: Text('EN | हिं', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14)),
       ),
     );
   }
@@ -112,16 +116,16 @@ class _BellButtonState extends State<BellButton> {
     return Stack(clipBehavior: Clip.none, children: [
       RoundBtn(
         onTap: () async {
-          await Navigator.of(context).push(MaterialPageRoute(builder: (_) => const NotificationsScreen()));
+          await Navigator.of(context).push(MaterialPageRoute(builder: (_) => NotificationsScreen()));
           refresh();
         },
-        child: const Icon(Icons.notifications_none, size: 22, color: ink),
+        child: Icon(Icons.notifications_none, size: 22, color: ink),
       ),
       if (unread > 0)
         Positioned(
           top: 8,
           right: 9,
-          child: Container(width: 9, height: 9, decoration: BoxDecoration(color: const Color(0xFFC0392B), borderRadius: BorderRadius.circular(5))),
+          child: Container(width: 9, height: 9, decoration: BoxDecoration(color: Color(0xFFC0392B), borderRadius: BorderRadius.circular(5))),
         ),
     ]);
   }
@@ -139,12 +143,12 @@ class TabHeader extends StatelessWidget {
       Expanded(
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Text(title, style: heading(size)),
-          if (subtitle != null) Text(subtitle!, style: const TextStyle(fontSize: 14, color: muted)),
+          if (subtitle != null) Text(subtitle!, style: TextStyle(fontSize: 14, color: muted)),
         ]),
       ),
-      const LangButton(),
-      const SizedBox(width: 8),
-      const BellButton(),
+      LangButton(),
+      SizedBox(width: 8),
+      BellButton(),
     ]);
   }
 }
@@ -160,7 +164,7 @@ class BackRow extends StatelessWidget {
       child: Container(
         height: 40,
         alignment: Alignment.centerLeft,
-        child: Text('‹ $label', style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 15, color: navy)),
+        child: Text('‹ $label', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 15, color: titleInk)),
       ),
     );
   }
@@ -179,10 +183,10 @@ class DmpPage extends StatelessWidget {
       body: SafeArea(
         child: Column(children: [
           Expanded(
-            child: ListView(padding: const EdgeInsets.fromLTRB(20, 6, 20, 20), children: [
+            child: ListView(padding: EdgeInsets.fromLTRB(20, 6, 20, 20), children: [
               BackRow(back),
               Text(title, style: heading(24)),
-              const SizedBox(height: 10),
+              SizedBox(height: 10),
               ...children,
             ]),
           ),
@@ -196,10 +200,10 @@ class DmpPage extends StatelessWidget {
 // The meditating-figure icon for Sadhana.
 class SadhanaIcon extends StatelessWidget {
   final double size;
-  final Color color;
-  const SadhanaIcon({super.key, this.size = 24, this.color = const Color(0xFF4A4E62)});
+  final Color? color;
+  const SadhanaIcon({super.key, this.size = 24, this.color});
   @override
-  Widget build(BuildContext context) => CustomPaint(size: Size(size, size), painter: _SadhanaPainter(color));
+  Widget build(BuildContext context) => CustomPaint(size: Size(size, size), painter: _SadhanaPainter(color ?? muted));
 }
 
 class _SadhanaPainter extends CustomPainter {
@@ -214,7 +218,7 @@ class _SadhanaPainter extends CustomPainter {
       ..strokeWidth = 1.9
       ..strokeCap = StrokeCap.round
       ..strokeJoin = StrokeJoin.round;
-    canvas.drawCircle(const Offset(12, 4.4), 2.6, p);
+    canvas.drawCircle(Offset(12, 4.4), 2.6, p);
     final body = Path()
       ..moveTo(8.2, 9.4)
       ..quadraticBezierTo(12, 8.0, 15.8, 9.4)
@@ -254,10 +258,9 @@ class DmpNavBar extends StatelessWidget {
   const DmpNavBar({super.key, required this.items, required this.index, required this.onTap});
   @override
   Widget build(BuildContext context) {
-    const c = Color(0xFF4A4E62);
     return Container(
-      decoration: const BoxDecoration(color: Colors.white, border: Border(top: BorderSide(color: Color(0xFFE4E0D5)))),
-      padding: const EdgeInsets.symmetric(vertical: 5),
+      decoration: BoxDecoration(color: surface, border: Border(top: BorderSide(color: hairline))),
+      padding: EdgeInsets.symmetric(vertical: 5),
       child: SafeArea(
         top: false,
         child: SizedBox(
@@ -274,11 +277,11 @@ class DmpNavBar extends StatelessWidget {
                     height: 56,
                     color: i == index ? marigold : Colors.transparent,
                     child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
-                      items[i].icon(c),
-                      const SizedBox(height: 2),
+                      items[i].icon(i == index ? const Color(0xFF1B1D29) : muted),
+                      SizedBox(height: 2),
                       Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 2),
-                        child: FittedBox(fit: BoxFit.scaleDown, child: Text(items[i].label, maxLines: 1, style: const TextStyle(fontSize: 12, color: c))),
+                        padding: EdgeInsets.symmetric(horizontal: 2),
+                        child: FittedBox(fit: BoxFit.scaleDown, child: Text(items[i].label, maxLines: 1, style: TextStyle(fontSize: 12, color: i == index ? const Color(0xFF1B1D29) : muted))),
                       ),
                     ]),
                   ),
@@ -289,5 +292,75 @@ class DmpNavBar extends StatelessWidget {
         ),
       ),
     );
+  }
+}
+
+// A round profile picture (or the first letter of the name when there is no photo).
+class Avatar extends StatelessWidget {
+  final int userId;
+  final String name;
+  final bool hasPhoto;
+  final double size;
+  const Avatar({super.key, required this.userId, required this.name, required this.hasPhoto, this.size = 36});
+  @override
+  Widget build(BuildContext context) {
+    final letter = name.trim().isEmpty ? '?' : name.trim()[0].toUpperCase();
+    return FutureBuilder<Uint8List?>(
+      future: hasPhoto ? Api.photoBytes(userId) : null,
+      builder: (c, s) {
+        final b = s.data;
+        return CircleAvatar(
+          radius: size / 2,
+          backgroundColor: navy,
+          backgroundImage: b == null ? null : MemoryImage(b),
+          child: b == null ? Text(letter, style: TextStyle(color: marigold, fontWeight: FontWeight.w700, fontSize: size * 0.42)) : null,
+        );
+      },
+    );
+  }
+}
+
+// Text in which any email address can be tapped to open the mail app.
+class LinkText extends StatefulWidget {
+  final String text;
+  final TextStyle? style;
+  const LinkText(this.text, {super.key, this.style});
+  @override
+  State<LinkText> createState() => _LinkTextState();
+}
+
+class _LinkTextState extends State<LinkText> {
+  final List<TapGestureRecognizer> _taps = [];
+
+  void _clear() {
+    for (final r in _taps) {
+      r.dispose();
+    }
+    _taps.clear();
+  }
+
+  @override
+  void dispose() {
+    _clear();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    _clear();
+    final re = RegExp(r'[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}');
+    final spans = <InlineSpan>[];
+    var last = 0;
+    for (final m in re.allMatches(widget.text)) {
+      if (m.start > last) spans.add(TextSpan(text: widget.text.substring(last, m.start)));
+      final email = m[0]!;
+      final tap = TapGestureRecognizer()..onTap = () => launchUrl(Uri(scheme: 'mailto', path: email));
+      _taps.add(tap);
+      spans.add(TextSpan(text: email, recognizer: tap, style: TextStyle(color: titleInk, decoration: TextDecoration.underline, fontWeight: FontWeight.w700)));
+      last = m.end;
+    }
+    if (last < widget.text.length) spans.add(TextSpan(text: widget.text.substring(last)));
+    final base = widget.style ?? DefaultTextStyle.of(context).style;
+    return Text.rich(TextSpan(style: base, children: spans));
   }
 }

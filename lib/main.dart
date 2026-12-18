@@ -11,13 +11,17 @@ import 'settings.dart';
 import 'shell.dart';
 import 'welcome.dart';
 
-const navy = Color(0xFF1F2A5C);
-const marigold = Color(0xFFF2B23A);
-const ground = Color(0xFFF7F5EF);
-const ink = Color(0xFF1B1D29);
-const muted = Color(0xFF565A6E);
-const border = Color(0xFFC9C5B8);
-const cream = Color(0xFFFCEFD2);
+// Colours come from the chosen theme (see settings.dart), so they are looked up each time.
+Color get navy => pal.navy;
+Color get marigold => pal.accent;
+Color get ground => pal.ground;
+Color get surface => pal.surface;
+Color get ink => pal.ink;
+Color get muted => pal.muted;
+Color get border => pal.border;
+Color get hairline => pal.hair;
+Color get cream => pal.cream;
+Color get titleInk => pal.title;
 
 // The latest session from the server (person, roles, programs), shared across screens.
 Map<String, dynamic> appData = {};
@@ -31,7 +35,7 @@ Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await loadSettings();
   await Firebase.initializeApp(
-    options: const FirebaseOptions(
+    options: FirebaseOptions(
       apiKey: 'AIzaSyB6iBVBmsBBORW4yx45SUWHnvx-f72Pum8',
       appId: '1:433329594056:android:c39f2de315e524cc2b4ffd',
       messagingSenderId: '433329594056',
@@ -46,62 +50,75 @@ class DmpApp extends StatelessWidget {
   const DmpApp({super.key});
   @override
   Widget build(BuildContext context) {
-    final base = ThemeData(
-      useMaterial3: true,
-      colorScheme: ColorScheme.fromSeed(seedColor: navy, primary: navy, secondary: marigold, surface: ground),
-      scaffoldBackgroundColor: ground,
-    );
-    return MaterialApp(
-      title: 'Daily Morning Program',
-      debugShowCheckedModeBanner: false,
-      builder: (context, child) {
-        // Slightly smaller text everywhere, whatever the phone's font setting.
-        final mq = MediaQuery.of(context);
-        final s = mq.textScaler.scale(10) / 10;
-        return ValueListenableBuilder<int>(
-          valueListenable: fontStep,
-          builder: (context, step, _) => MediaQuery(
-            data: mq.copyWith(textScaler: TextScaler.linear((s * 0.9).clamp(0.75, 1.0).toDouble() * fontFactors[step])),
-            child: child!,
+    return ValueListenableBuilder<Pal>(
+      valueListenable: palNotifier,
+      builder: (context, p, _) {
+        final base = ThemeData(
+          useMaterial3: true,
+          brightness: p.dark ? Brightness.dark : Brightness.light,
+          colorScheme: ColorScheme.fromSeed(
+            seedColor: p.navy,
+            brightness: p.dark ? Brightness.dark : Brightness.light,
+            primary: p.dark ? p.accent : p.navy,
+            secondary: p.accent,
+            surface: p.ground,
           ),
+          scaffoldBackgroundColor: p.ground,
+        );
+        return MaterialApp(
+          title: 'Daily Morning Program',
+          debugShowCheckedModeBanner: false,
+          builder: (context, child) {
+            // Slightly smaller text everywhere, whatever the phone's font setting.
+            final mq = MediaQuery.of(context);
+            final s = mq.textScaler.scale(10) / 10;
+            return ValueListenableBuilder<int>(
+              valueListenable: fontStep,
+              builder: (context, step, _) => MediaQuery(
+                data: mq.copyWith(textScaler: TextScaler.linear((s * 0.9).clamp(0.75, 1.0).toDouble() * fontFactors[step])),
+                child: child!,
+              ),
+            );
+          },
+          theme: base.copyWith(
+            textTheme: GoogleFonts.muktaTextTheme(base.textTheme).apply(bodyColor: p.ink, displayColor: p.ink),
+            appBarTheme: AppBarTheme(
+              backgroundColor: p.ground,
+              elevation: 0,
+              scrolledUnderElevation: 0,
+              titleTextStyle: GoogleFonts.marcellus(fontSize: 20, color: p.title),
+              iconTheme: IconThemeData(color: p.title),
+            ),
+            inputDecorationTheme: InputDecorationTheme(
+              filled: true,
+              fillColor: p.surface,
+              isDense: true,
+              contentPadding: EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+              border: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: BorderSide(color: p.border)),
+              enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: BorderSide(color: p.border)),
+            ),
+            filledButtonTheme: FilledButtonThemeData(
+              style: FilledButton.styleFrom(
+                backgroundColor: p.navy,
+                foregroundColor: Colors.white,
+                minimumSize: Size(0, 44),
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                textStyle: TextStyle(fontWeight: FontWeight.w700, fontSize: 14),
+              ),
+            ),
+            outlinedButtonTheme: OutlinedButtonThemeData(
+              style: OutlinedButton.styleFrom(
+                foregroundColor: p.title,
+                minimumSize: Size(0, 44),
+                side: BorderSide(color: p.border),
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(22)),
+                textStyle: TextStyle(fontWeight: FontWeight.w700, fontSize: 14),
+              ),
+            ),
+          ),
+          home: AuthGate(),
         );
       },
-      theme: base.copyWith(
-        textTheme: GoogleFonts.muktaTextTheme(base.textTheme).apply(bodyColor: ink, displayColor: ink),
-        appBarTheme: AppBarTheme(
-          backgroundColor: ground,
-          elevation: 0,
-          scrolledUnderElevation: 0,
-          titleTextStyle: GoogleFonts.marcellus(fontSize: 20, color: navy),
-          iconTheme: const IconThemeData(color: navy),
-        ),
-        inputDecorationTheme: InputDecorationTheme(
-          filled: true,
-          fillColor: Colors.white,
-          isDense: true,
-          contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
-          border: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: const BorderSide(color: border)),
-          enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: const BorderSide(color: border)),
-        ),
-        filledButtonTheme: FilledButtonThemeData(
-          style: FilledButton.styleFrom(
-            backgroundColor: navy,
-            minimumSize: const Size(0, 44),
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-            textStyle: const TextStyle(fontWeight: FontWeight.w700, fontSize: 14),
-          ),
-        ),
-        outlinedButtonTheme: OutlinedButtonThemeData(
-          style: OutlinedButton.styleFrom(
-            foregroundColor: navy,
-            minimumSize: const Size(0, 44),
-            side: const BorderSide(color: border),
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(22)),
-            textStyle: const TextStyle(fontWeight: FontWeight.w700, fontSize: 14),
-          ),
-        ),
-      ),
-      home: const AuthGate(),
     );
   }
 }
@@ -114,10 +131,10 @@ class AuthGate extends StatelessWidget {
       stream: FirebaseAuth.instance.authStateChanges(),
       builder: (context, snap) {
         if (snap.connectionState == ConnectionState.waiting) {
-          return const Scaffold(body: Center(child: CircularProgressIndicator()));
+          return Scaffold(body: Center(child: CircularProgressIndicator()));
         }
         final u = snap.data;
-        if (u == null) return const WelcomeScreen();
+        if (u == null) return WelcomeScreen();
         return Bootstrap(key: ValueKey(u.uid));
       },
     );
@@ -174,18 +191,18 @@ class _BootstrapState extends State<Bootstrap> {
       future: _future,
       builder: (context, snap) {
         if (!snap.hasData && !snap.hasError) {
-          return const Scaffold(body: Center(child: CircularProgressIndicator()));
+          return Scaffold(body: Center(child: CircularProgressIndicator()));
         }
         if (snap.hasError && !snap.hasData) {
           return Scaffold(
             body: Center(
               child: Padding(
-                padding: const EdgeInsets.all(24),
+                padding: EdgeInsets.all(24),
                 child: Column(mainAxisSize: MainAxisSize.min, children: [
                   Text('${snap.error}', textAlign: TextAlign.center),
-                  const SizedBox(height: 16),
-                  FilledButton(onPressed: reload, child: const Text('Try again')),
-                  TextButton(onPressed: signOutEverywhere, child: const Text('Sign out')),
+                  SizedBox(height: 16),
+                  FilledButton(onPressed: reload, child: Text('Try again')),
+                  TextButton(onPressed: signOutEverywhere, child: Text('Sign out')),
                 ]),
               ),
             ),

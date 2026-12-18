@@ -33,25 +33,27 @@ class _RequestsScreenState extends State<RequestsScreen> {
       body: FutureBuilder<Map<String, dynamic>>(
         future: _future,
         builder: (c, s) {
-          if (s.connectionState != ConnectionState.done) return const Center(child: CircularProgressIndicator());
+          if (s.connectionState != ConnectionState.done) return Center(child: CircularProgressIndicator());
           if (s.hasError) return Center(child: Text('${s.error}'));
           final list = (s.data!['requests'] as List).cast<Map<String, dynamic>>();
-          if (list.isEmpty) return const Center(child: Text('No one is waiting for approval.', style: TextStyle(color: muted)));
-          return ListView(padding: const EdgeInsets.all(20), children: [
+          if (list.isEmpty) return Center(child: Text('No one is waiting for approval.', style: TextStyle(color: muted)));
+          return ListView(padding: EdgeInsets.all(20), children: [
             for (final r in list)
               Container(
-                margin: const EdgeInsets.only(bottom: 10),
-                padding: const EdgeInsets.all(14),
-                decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(12)),
+                margin: EdgeInsets.only(bottom: 10),
+                padding: EdgeInsets.all(14),
+                decoration: BoxDecoration(color: surface, borderRadius: BorderRadius.circular(12)),
                 child: Row(children: [
+                  Avatar(userId: r['id'] as int, name: (r['legal_name'] ?? '').toString(), hasPhoto: r['has_photo'] == 1 || r['has_photo'] == true, size: 40),
+                  const SizedBox(width: 10),
                   Expanded(
                     child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                      Text((r['legal_name'] ?? 'Unnamed').toString(), style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 16)),
-                      Text((r['city'] ?? '').toString(), style: const TextStyle(color: muted)),
+                      Text((r['legal_name'] ?? 'Unnamed').toString(), style: TextStyle(fontWeight: FontWeight.w700, fontSize: 16)),
+                      Text((r['city'] ?? '').toString(), style: TextStyle(color: muted)),
                     ]),
                   ),
-                  TextButton(onPressed: () => decide(r['id'] as int, 'declined'), child: const Text('Decline')),
-                  FilledButton(onPressed: () => decide(r['id'] as int, 'approved'), child: const Text('Approve')),
+                  TextButton(onPressed: () => decide(r['id'] as int, 'declined'), child: Text('Decline')),
+                  FilledButton(onPressed: () => decide(r['id'] as int, 'approved'), child: Text('Approve')),
                 ]),
               ),
           ]);
@@ -80,11 +82,12 @@ class _Row {
   }
 }
 
-// Program Manager: set the day's plan (time, segment, who takes it).
+// Program Manager: set the day's plan (time, segment, who takes it), or the default daily plan.
 class ScheduleEditor extends StatefulWidget {
   final int programId;
   final String name;
-  const ScheduleEditor({super.key, required this.programId, required this.name});
+  final bool template; // true: edit the default daily plan instead of one date
+  const ScheduleEditor({super.key, required this.programId, required this.name, this.template = false});
   @override
   State<ScheduleEditor> createState() => _ScheduleEditorState();
 }
@@ -94,6 +97,7 @@ class _ScheduleEditorState extends State<ScheduleEditor> {
   List<_Row> rows = [];
   bool loading = true;
   bool saving = false;
+  bool fromDefault = false;
 
   @override
   void initState() {
@@ -111,80 +115,183 @@ class _ScheduleEditorState extends State<ScheduleEditor> {
 
   void msg(String m) => ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(m)));
 
+  void fill(List<Map<String, dynamic>> items) {
+    for (final r in rows) {
+      r.dispose();
+    }
+    rows = [for (final i in items) _Row(i['start_time'].toString().replaceFirst(RegExp(r'^0'), '0'), i['segment'].toString(), (i['taker'] ?? '').toString(), (i['taker_email'] ?? '').toString())];
+    if (rows.isEmpty) rows.add(_Row());
+  }
+
   Future<void> load() async {
     setState(() => loading = true);
     try {
-      final d = ymd(day);
-      final res = await Api.schedule(widget.programId, d, d);
-      final items = (res['items'] as List).cast<Map<String, dynamic>>();
-      for (final r in rows) {
-        r.dispose();
+      if (widget.template) {
+        final res = await Api.template(widget.programId);
+        fill((res['items'] as List).cast<Map<String, dynamic>>());
+        fromDefault = false;
+      } else {
+        final d = ymd(day);
+        final res = await Api.schedule(widget.programId, d, d);
+        final items = (res['items'] as List).cast<Map<String, dynamic>>();
+        fill(items);
+        fromDefault = items.isNotEmpty && items.every((i) => i['from_template'] == true);
       }
-      rows = [for (final i in items) _Row(i['start_time'].toString(), i['segment'].toString(), (i['taker'] ?? '').toString(), (i['taker_email'] ?? '').toString())];
-      if (rows.isEmpty) rows.add(_Row());
     } catch (e) {
       msg('$e');
     }
     if (mounted) setState(() => loading = false);
   }
 
+  Future<DateTime?> askDay(DateTime initial) => showDatePicker(
+        context: context,
+        initialDate: initial,
+        firstDate: DateTime.now().subtract(const Duration(days: 365)),
+        lastDate: DateTime.now().add(const Duration(days: 365)),
+      );
+
   Future<void> pickDay() async {
-    final d = await showDatePicker(
-      context: context,
-      initialDate: day,
-      firstDate: DateTime.now().subtract(const Duration(days: 365)),
-      lastDate: DateTime.now().add(const Duration(days: 365)),
-    );
+    final d = await askDay(day);
     if (d != null) {
       day = d;
       load();
     }
   }
 
-  Future<void> save() async {
+  // Loads another day's plan into the boxes below, ready to change names and times. Nothing is saved yet.
+  Future<void> copyFromDay() async {
+    final d = await askDay(day);
+    if (d == null) return;
+    try {
+      final res = await Api.schedule(widget.programId, ymd(d), ymd(d));
+      final items = (res['items'] as List).cast<Map<String, dynamic>>();
+      if (items.isEmpty) return msg('There is no plan on ${ymd(d)} to copy.');
+      setState(() {
+        fill(items);
+        fromDefault = false;
+      });
+      msg('Copied from ${ymd(d)}. Change what you need, then press Save.');
+    } catch (e) {
+      msg('$e');
+    }
+  }
+
+  Future<void> useDefault() async {
+    try {
+      final res = await Api.template(widget.programId);
+      final items = (res['items'] as List).cast<Map<String, dynamic>>();
+      if (items.isEmpty) return msg('No default plan has been set yet. Use "Default daily plan" on the program page.');
+      setState(() {
+        fill(items);
+        fromDefault = false;
+      });
+    } catch (e) {
+      msg('$e');
+    }
+  }
+
+  List<Map<String, dynamic>>? collect() {
     final items = <Map<String, dynamic>>[];
     for (final r in rows) {
       final t = r.time.text.trim();
       final s = r.segment.text.trim();
       if (t.isEmpty && s.isEmpty) continue;
       if (!RegExp(r'^\d{1,2}:\d{2}$').hasMatch(t) || s.isEmpty) {
-        return msg('Each line needs a time like 05:00 and a segment name.');
+        msg('Each line needs a time like 05:00 and a segment name.');
+        return null;
       }
       items.add({'start_time': t.length == 4 ? '0$t' : t, 'segment': s, 'taker': r.taker.text.trim(), 'taker_email': r.email.text.trim()});
     }
+    return items;
+  }
+
+  Future<void> save() async {
+    final items = collect();
+    if (items == null) return;
     setState(() => saving = true);
     try {
-      await Api.saveSchedule(widget.programId, ymd(day), items);
-      msg('Schedule saved for ${ymd(day)}.');
+      if (widget.template) {
+        await Api.saveTemplate(widget.programId, items);
+        msg('Default daily plan saved. It shows on every day that has no plan of its own.');
+      } else {
+        await Api.saveSchedule(widget.programId, ymd(day), items);
+        fromDefault = false;
+        msg('Schedule saved for ${ymd(day)}.');
+      }
     } catch (e) {
       msg('$e');
     }
     if (mounted) setState(() => saving = false);
   }
 
+  Future<void> copyToOthers() async {
+    final items = collect();
+    if (items == null || items.isEmpty) return msg('Add at least one segment first.');
+    final range = await showDateRangePicker(
+      context: context,
+      helpText: 'Copy this plan to these days',
+      firstDate: DateTime.now().subtract(const Duration(days: 30)),
+      lastDate: DateTime.now().add(const Duration(days: 365)),
+    );
+    if (range == null || !mounted) return;
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        content: Text('Copy this plan to ${ymd(range.start)} – ${ymd(range.end)}? Any plan already on those days will be replaced.'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(t('Cancel'))),
+          TextButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Copy')),
+        ],
+      ),
+    );
+    if (ok != true) return;
+    try {
+      final r = await Api.copySchedule(widget.programId, ymd(range.start), ymd(range.end), items);
+      msg('Copied to ${r['days']} days. You can open any of them to change names or timings.');
+    } catch (e) {
+      msg('$e');
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: Text('Schedule: ${widget.name}'), backgroundColor: ground),
+      appBar: AppBar(title: Text(widget.template ? 'Default daily plan' : 'Schedule: ${widget.name}', style: const TextStyle(fontSize: 18)), backgroundColor: ground),
       body: loading
           ? const Center(child: CircularProgressIndicator())
           : ListView(padding: const EdgeInsets.all(20), children: [
-              InkWell(
-                onTap: pickDay,
-                child: InputDecorator(
-                  decoration: const InputDecoration(labelText: 'Date'),
-                  child: Text(ymd(day)),
+              if (widget.template)
+                Text('This plan is shown every day for ${widget.name} unless you set a plan for a particular day. You only change a day when something is different, such as the speaker.',
+                    style: TextStyle(color: muted, fontSize: 14, height: 1.4))
+              else ...[
+                InkWell(
+                  onTap: pickDay,
+                  child: InputDecorator(
+                    decoration: const InputDecoration(labelText: 'Date'),
+                    child: Text(ymd(day)),
+                  ),
                 ),
-              ),
+                const SizedBox(height: 8),
+                Wrap(spacing: 8, runSpacing: 8, children: [
+                  OutlinedButton(onPressed: copyFromDay, child: const Text('Copy from a day')),
+                  OutlinedButton(onPressed: useDefault, child: const Text('Use default plan')),
+                  OutlinedButton(onPressed: copyToOthers, child: const Text('Copy to other days')),
+                ]),
+                if (fromDefault)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 8),
+                    child: Text('Showing the default plan. Change anything and press Save to keep it for this day.', style: TextStyle(color: muted, fontSize: 13)),
+                  ),
+              ],
               const SizedBox(height: 14),
               for (var i = 0; i < rows.length; i++)
                 Container(
                   margin: const EdgeInsets.only(bottom: 10),
                   padding: const EdgeInsets.all(10),
-                  decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(12)),
+                  decoration: BoxDecoration(color: surface, borderRadius: BorderRadius.circular(12)),
                   child: Column(children: [
                     Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                      SizedBox(width: 74, child: TextField(controller: rows[i].time, keyboardType: TextInputType.datetime, decoration: const InputDecoration(labelText: 'Time', hintText: '05:00'))),
+                      SizedBox(width: 78, child: TextField(controller: rows[i].time, keyboardType: TextInputType.datetime, decoration: const InputDecoration(labelText: 'Time', hintText: '05:00'))),
                       const SizedBox(width: 8),
                       Expanded(child: TextField(controller: rows[i].segment, decoration: const InputDecoration(labelText: 'Segment'))),
                       IconButton(
@@ -205,9 +312,9 @@ class _ScheduleEditorState extends State<ScheduleEditor> {
               SizedBox(
                 height: 50,
                 child: FilledButton(
-                  style: FilledButton.styleFrom(backgroundColor: marigold, foregroundColor: ink),
+                  style: FilledButton.styleFrom(backgroundColor: marigold, foregroundColor: const Color(0xFF1B1D29)),
                   onPressed: saving ? null : save,
-                  child: Text(saving ? 'Saving…' : 'Save schedule', style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700)),
+                  child: Text(saving ? 'Saving…' : widget.template ? 'Save default plan' : 'Save schedule', style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700)),
                 ),
               ),
             ]),
@@ -215,6 +322,57 @@ class _ScheduleEditorState extends State<ScheduleEditor> {
   }
 }
 
+// Super Admin: add or remove the sample learners used for testing.
+class SampleDataScreen extends StatefulWidget {
+  const SampleDataScreen({super.key});
+  @override
+  State<SampleDataScreen> createState() => _SampleDataScreenState();
+}
+
+class _SampleDataScreenState extends State<SampleDataScreen> {
+  bool busy = false;
+  String note = '';
+
+  Future<void> run(Future<Map<String, dynamic>> Function() f, String Function(Map<String, dynamic>) done) async {
+    setState(() {
+      busy = true;
+      note = '';
+    });
+    try {
+      final r = await f();
+      note = done(r);
+    } catch (e) {
+      note = '$e';
+    }
+    if (mounted) setState(() => busy = false);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return DmpPage(
+      back: 'Profile',
+      title: 'Sample data',
+      children: [
+        Text(
+            'Adds 40 made-up learners to every program so you can see names, participant lists and (later) the leaderboard filled in. Real learners are never touched. "Remove" deletes only the made-up ones.',
+            style: TextStyle(color: muted, fontSize: 14, height: 1.4)),
+        const SizedBox(height: 14),
+        FilledButton(
+          onPressed: busy ? null : () => run(Api.addSampleData, (r) => 'Added ${r['added']} sample learners.'),
+          child: const Text('Add sample learners'),
+        ),
+        const SizedBox(height: 10),
+        OutlinedButton(
+          onPressed: busy ? null : () => run(Api.removeSampleData, (r) => 'Removed ${r['removed']} sample learners.'),
+          child: const Text('Remove all sample data'),
+        ),
+        const SizedBox(height: 14),
+        if (busy) LinearProgressIndicator(),
+        if (note.isNotEmpty) Text(note, style: const TextStyle(fontSize: 15)),
+      ],
+    );
+  }
+}
 
 // Super Admin: choose the guest teachers (Preachers) by email.
 class PreachersScreen extends StatefulWidget {
@@ -252,38 +410,38 @@ class _PreachersScreenState extends State<PreachersScreen> {
       back: 'Profile',
       title: 'Preachers (guest teachers)',
       children: [
-        const Text(
+        Text(
             'A Preacher signs in with the email you add here, sees only their own classes, and joins the class they are scheduled for. To schedule them, put their email in the "Guest preacher\'s email" box when you set a day\'s schedule.',
             style: TextStyle(color: muted, fontSize: 14, height: 1.4)),
-        const SizedBox(height: 12),
-        TextField(controller: name, decoration: const InputDecoration(labelText: 'Name')),
-        const SizedBox(height: 8),
-        TextField(controller: email, keyboardType: TextInputType.emailAddress, decoration: const InputDecoration(labelText: 'Email (the one they sign in with)')),
-        const SizedBox(height: 8),
+        SizedBox(height: 12),
+        TextField(controller: name, decoration: InputDecoration(labelText: 'Name')),
+        SizedBox(height: 8),
+        TextField(controller: email, keyboardType: TextInputType.emailAddress, decoration: InputDecoration(labelText: 'Email (the one they sign in with)')),
+        SizedBox(height: 8),
         FilledButton(onPressed: add, child: Text(t('Add'))),
-        const SizedBox(height: 16),
+        SizedBox(height: 16),
         FutureBuilder<Map<String, dynamic>>(
           future: _future,
           builder: (c, s) {
-            if (s.connectionState != ConnectionState.done) return const LinearProgressIndicator();
+            if (s.connectionState != ConnectionState.done) return LinearProgressIndicator();
             if (s.hasError) return Text('${s.error}');
             final list = (s.data!['preachers'] as List).cast<Map<String, dynamic>>();
-            if (list.isEmpty) return const Text('No preachers added yet.', style: TextStyle(color: muted));
+            if (list.isEmpty) return Text('No preachers added yet.', style: TextStyle(color: muted));
             return Column(children: [
               for (final p in list)
                 Container(
-                  margin: const EdgeInsets.only(bottom: 8),
-                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-                  decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(12)),
+                  margin: EdgeInsets.only(bottom: 8),
+                  padding: EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                  decoration: BoxDecoration(color: surface, borderRadius: BorderRadius.circular(12)),
                   child: Row(children: [
                     Expanded(
                       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                        Text((p['name'] ?? p['email']).toString(), style: const TextStyle(fontWeight: FontWeight.w700)),
-                        Text(p['email'].toString(), style: const TextStyle(color: muted, fontSize: 13)),
+                        Text((p['name'] ?? p['email']).toString(), style: TextStyle(fontWeight: FontWeight.w700)),
+                        Text(p['email'].toString(), style: TextStyle(color: muted, fontSize: 13)),
                       ]),
                     ),
                     IconButton(
-                      icon: const Icon(Icons.delete_outline, color: muted),
+                      icon: Icon(Icons.delete_outline, color: muted),
                       onPressed: () async {
                         try {
                           await Api.removePreacher(p['email'].toString());

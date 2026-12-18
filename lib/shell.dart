@@ -36,7 +36,7 @@ class _ShellState extends State<Shell> {
     final pages = guestOnly
         ? <Widget>[Tr(() => PreacherHome(user: user)), Tr(profile)]
         : <Widget>[
-            Tr(() => HomeTab(user: user, programs: approved, goPrograms: () => setState(() => index = 1))),
+            Tr(() => HomeTab(user: user, programs: approved, goPrograms: () => setState(() => index = 1), onChanged: widget.reload, profileComplete: widget.profileComplete)),
             Tr(() => ProgramsTab(onChanged: widget.reload, profileComplete: widget.profileComplete)),
             Tr(() => ComingSoon('Sadhana', 'Your streak, minutes and weekly chart will appear here once joining Zoom inside the app is added.')),
             Tr(() => ComingSoon('Leaderboard', 'Weekly rankings will appear here once attendance is added.')),
@@ -72,11 +72,11 @@ class ComingSoon extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: const EdgeInsets.all(20),
+      padding: EdgeInsets.all(20),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         TabHeader(t(title)),
-        const SizedBox(height: 16),
-        card(child: Text('${t('Coming soon')}\n\n$note', style: const TextStyle(color: muted, fontSize: 15, height: 1.4))),
+        SizedBox(height: 16),
+        card(child: Text('${t('Coming soon')}\n\n$note', style: TextStyle(color: muted, fontSize: 15, height: 1.4))),
       ]),
     );
   }
@@ -102,7 +102,9 @@ class HomeTab extends StatefulWidget {
   final Map<String, dynamic> user;
   final List<Map<String, dynamic>> programs;
   final VoidCallback goPrograms;
-  const HomeTab({super.key, required this.user, required this.programs, required this.goPrograms});
+  final VoidCallback onChanged;
+  final bool profileComplete;
+  const HomeTab({super.key, required this.user, required this.programs, required this.goPrograms, required this.onChanged, required this.profileComplete});
   @override
   State<HomeTab> createState() => _HomeTabState();
 }
@@ -112,6 +114,63 @@ class _HomeTabState extends State<HomeTab> {
   final Map<int, Future<Map<String, dynamic>>> _cache = {};
   late final Future<Map<String, dynamic>> _celebrations = Api.celebrations();
   late final Future<Map<String, dynamic>>? _sessions = isPreacher ? Api.mySessions() : null;
+  late Future<Map<String, dynamic>> _all = Api.programs();
+
+  Future<void> joinProgram(int id) async {
+    if (!widget.profileComplete) return toast(context, 'Please complete your profile first (Profile tab).');
+    try {
+      await Api.join(id);
+      setState(() => _all = Api.programs());
+      widget.onChanged();
+    } catch (e) {
+      if (mounted) toast(context, '$e');
+    }
+  }
+
+  // Programs the person has not joined yet, with a button to join.
+  Widget _newPrograms() {
+    if (isSuperAdmin) return const SizedBox.shrink();
+    return FutureBuilder<Map<String, dynamic>>(
+      future: _all,
+      builder: (c, s) {
+        if (!s.hasData) return const SizedBox.shrink();
+        final list = (s.data!['programs'] as List).cast<Map<String, dynamic>>().where((p) => p['status'] != 'approved').toList();
+        if (list.isEmpty) return const SizedBox.shrink();
+        return Padding(
+          padding: const EdgeInsets.only(top: 12),
+          child: card(
+            padding: const EdgeInsets.fromLTRB(14, 10, 14, 6),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(t('New programs you can join'), style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 15)),
+              const SizedBox(height: 4),
+              for (final p in list)
+                Container(
+                  constraints: const BoxConstraints(minHeight: 48),
+                  child: Row(children: [
+                    Expanded(
+                      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                        Text(p['name'].toString(), style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700)),
+                        Text(t(p['visibility'] == 'public' ? 'Open to all' : 'By approval'), style: TextStyle(color: muted, fontSize: 12.5)),
+                      ]),
+                    ),
+                    if (p['status'] == 'pending')
+                      Text(t('Awaiting approval'), style: const TextStyle(color: Color(0xFF8A5A00), fontWeight: FontWeight.w700, fontSize: 13))
+                    else if (p['status'] == 'declined')
+                      Text(t('Declined'), style: TextStyle(color: muted, fontSize: 13))
+                    else
+                      FilledButton(
+                        style: FilledButton.styleFrom(backgroundColor: marigold, foregroundColor: const Color(0xFF1B1D29), minimumSize: const Size(0, 38)),
+                        onPressed: () => joinProgram(p['id'] as int),
+                        child: Text(t(p['visibility'] == 'public' ? 'Join' : 'Request to join')),
+                      ),
+                  ]),
+                ),
+            ]),
+          ),
+        );
+      },
+    );
+  }
 
   Future<Map<String, dynamic>> schedule(int id) {
     final today = ymd(DateTime.now());
@@ -123,15 +182,15 @@ class _HomeTabState extends State<HomeTab> {
     final programs = widget.programs;
     if (selected >= programs.length) selected = 0;
     final name = _firstName(widget.user);
-    return ListView(padding: const EdgeInsets.fromLTRB(20, 16, 20, 20), children: [
-      TabHeader('${t('Hare Krishna')}${name.isEmpty ? '' : ', $name'}', size: 21, subtitle: t(greeting())),
-      const SizedBox(height: 12),
+    return ListView(padding: EdgeInsets.fromLTRB(20, 16, 20, 20), children: [
+      TabHeader('${t('Hare Krishna')}${name.isEmpty ? '' : ', $name'}', size: 21, subtitle: '${t(greeting())} · ${todayLabel()}'),
+      SizedBox(height: 12),
       if (_sessions != null) _SessionsCard(future: _sessions!),
       if (programs.isEmpty)
         card(
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            const Text('You have not joined a program yet.', style: TextStyle(fontSize: 15)),
-            const SizedBox(height: 10),
+            Text('You have not joined a program yet.', style: TextStyle(fontSize: 15)),
+            SizedBox(height: 10),
             FilledButton(onPressed: widget.goPrograms, child: Text(t('Programs'))),
           ]),
         )
@@ -139,27 +198,39 @@ class _HomeTabState extends State<HomeTab> {
         Wrap(spacing: 8, runSpacing: 8, children: [
           for (var i = 0; i < programs.length; i++) Pill(programs[i]['name'].toString(), i == selected, () => setState(() => selected = i)),
         ]),
-        const SizedBox(height: 12),
+        SizedBox(height: 12),
         FutureBuilder<Map<String, dynamic>>(
           future: schedule(programs[selected]['id'] as int),
           builder: (c, s) {
-            if (s.connectionState != ConnectionState.done) return const Padding(padding: EdgeInsets.all(20), child: LinearProgressIndicator());
-            if (s.hasError) return card(child: Text('${s.error}', style: const TextStyle(color: muted)));
+            if (s.connectionState != ConnectionState.done) return Padding(padding: EdgeInsets.all(20), child: LinearProgressIndicator());
+            if (s.hasError) return card(child: Text('${s.error}', style: TextStyle(color: muted)));
             final items = (s.data!['items'] as List).cast<Map<String, dynamic>>();
             return _TodayBlock(items: items);
           },
         ),
+        Align(
+          alignment: Alignment.centerRight,
+          child: TextButton(
+            onPressed: () {
+              final p = programs[selected];
+              Navigator.of(context).push(MaterialPageRoute(
+                  builder: (_) => ProgramPage(id: p['id'] as int, name: p['name'].toString(), canManage: isSuperAdmin || p['role'] == 'manager')));
+            },
+            child: Text('${t('Open')} ${programs[selected]['name']} ›'),
+          ),
+        ),
       ],
-      const SizedBox(height: 12),
+      _newPrograms(),
+      SizedBox(height: 12),
       FutureBuilder<Map<String, dynamic>>(
         future: _celebrations,
         builder: (c, s) {
-          if (!s.hasData) return const SizedBox.shrink();
+          if (!s.hasData) return SizedBox.shrink();
           final items = (s.data!['items'] as List).cast<Map<String, dynamic>>();
-          if (items.isEmpty) return const SizedBox.shrink();
+          if (items.isEmpty) return SizedBox.shrink();
           return card(
             color: cream,
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+            padding: EdgeInsets.symmetric(horizontal: 14, vertical: 6),
             child: Column(children: [for (final i in items) _CelebrationRow(item: i)]),
           );
         },
@@ -174,7 +245,7 @@ class _TodayBlock extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    if (items.isEmpty) return card(child: Text(t('Nothing scheduled today.'), style: const TextStyle(color: muted, fontSize: 15)));
+    if (items.isEmpty) return card(child: Text(t('Nothing scheduled today.'), style: TextStyle(color: muted, fontSize: 15)));
     final now = nowIn(330); // class times are in India time
     final nowMin = now.hour * 60 + now.minute;
     // Index of the segment happening now, and the next one.
@@ -194,22 +265,22 @@ class _TodayBlock extends StatelessWidget {
       final end = show + 1 < items.length ? items[show + 1]['start_time'].toString() : null;
       top = Container(
         width: double.infinity,
-        padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
+        padding: EdgeInsets.symmetric(horizontal: 18, vertical: 14),
         decoration: BoxDecoration(color: navy, borderRadius: BorderRadius.circular(16)),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Text(live ? '${t('Live now').toUpperCase()} · ${_clock(start)}${end == null ? '' : '–${_clock(end)}'} IST' : '${t('Next').toUpperCase()} · ${_clock(start)} IST',
-              style: const TextStyle(fontSize: 13, color: marigold, fontWeight: FontWeight.w700)),
-          const SizedBox(height: 4),
-          Text(it['segment'].toString(), style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w700, color: Colors.white)),
-          if ((it['taker'] ?? '').toString().isNotEmpty) Text(it['taker'].toString(), style: const TextStyle(fontSize: 14, color: Color(0xFFD9DCEC))),
-          const SizedBox(height: 10),
+              style: TextStyle(fontSize: 13, color: marigold, fontWeight: FontWeight.w700)),
+          SizedBox(height: 4),
+          Text(it['segment'].toString(), style: TextStyle(fontSize: 22, fontWeight: FontWeight.w700, color: Colors.white)),
+          if ((it['taker'] ?? '').toString().isNotEmpty) Text(it['taker'].toString(), style: TextStyle(fontSize: 14, color: Color(0xFFD9DCEC))),
+          SizedBox(height: 10),
           SizedBox(
             width: double.infinity,
             height: 48,
             child: FilledButton(
               style: FilledButton.styleFrom(backgroundColor: marigold, foregroundColor: ink, shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12))),
               onPressed: () => zoomSoon(context),
-              child: Text(t('Join now'), style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
+              child: Text(t('Join now'), style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
             ),
           ),
         ]),
@@ -217,14 +288,14 @@ class _TodayBlock extends StatelessWidget {
     }
     return Column(children: [
       top,
-      const SizedBox(height: 12),
+      SizedBox(height: 12),
       card(
-        padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 4),
+        padding: EdgeInsets.symmetric(horizontal: 18, vertical: 4),
         child: Column(children: [
           for (var i = 0; i < items.length; i++)
             Container(
-              padding: const EdgeInsets.symmetric(vertical: 6),
-              decoration: BoxDecoration(border: i == items.length - 1 ? null : const Border(bottom: BorderSide(color: Color(0xFFECE9E0)))),
+              padding: EdgeInsets.symmetric(vertical: 6),
+              decoration: BoxDecoration(border: i == items.length - 1 ? null : Border(bottom: BorderSide(color: hairline))),
               child: Row(children: [
                 Expanded(
                   child: Text('${_clock(items[i]['start_time'].toString())} ${t(items[i]['segment'].toString())}',
@@ -235,7 +306,7 @@ class _TodayBlock extends StatelessWidget {
                   style: TextStyle(
                     fontSize: 14,
                     fontWeight: FontWeight.w700,
-                    color: i == current ? const Color(0xFF8A5A00) : (i < current || (current < 0 && _mins(items[i]['start_time'].toString()) < nowMin)) ? const Color(0xFF1E6B45) : muted,
+                    color: i == current ? Color(0xFF8A5A00) : (i < current || (current < 0 && _mins(items[i]['start_time'].toString()) < nowMin)) ? Color(0xFF1E6B45) : muted,
                   ),
                 ),
               ]),
@@ -257,19 +328,19 @@ class _CelebrationRow extends StatelessWidget {
         ? 'Hare Krishna! Wishing you a very happy Krishna conscious birthday!'
         : 'Hare Krishna! Wishing you a very happy Krishna conscious marriage anniversary!';
     return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 4),
+      padding: EdgeInsets.symmetric(vertical: 4),
       child: Row(children: [
         Expanded(
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text(t(birthday ? 'Birthday today' : 'Anniversary today'), style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 14)),
-            Text(item['name'].toString(), style: const TextStyle(fontSize: 14)),
+            Text(t(birthday ? 'Birthday today' : 'Anniversary today'), style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14)),
+            Text(item['name'].toString(), style: TextStyle(fontSize: 14)),
           ]),
         ),
         if (phone != null)
           FilledButton.icon(
-            style: FilledButton.styleFrom(backgroundColor: const Color(0xFF0F7A40)),
+            style: FilledButton.styleFrom(backgroundColor: Color(0xFF0F7A40)),
             onPressed: () => launchUrl(Uri.parse('https://wa.me/$phone?text=${Uri.encodeComponent(text)}'), mode: LaunchMode.externalApplication),
-            icon: const Icon(Icons.chat_bubble_outline, size: 18),
+            icon: Icon(Icons.chat_bubble_outline, size: 18),
             label: Text(t('Send wishes')),
           ),
       ]),
@@ -284,9 +355,9 @@ class PreacherHome extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final name = _firstName(user);
-    return ListView(padding: const EdgeInsets.fromLTRB(20, 16, 20, 20), children: [
+    return ListView(padding: EdgeInsets.fromLTRB(20, 16, 20, 20), children: [
       TabHeader('${t('Hare Krishna')}${name.isEmpty ? '' : ', $name'}', size: 21),
-      const SizedBox(height: 12),
+      SizedBox(height: 12),
       _SessionsCard(future: Api.mySessions(), alwaysShow: true),
     ]);
   }
@@ -301,27 +372,27 @@ class _SessionsCard extends StatelessWidget {
     return FutureBuilder<Map<String, dynamic>>(
       future: future,
       builder: (c, s) {
-        if (s.connectionState != ConnectionState.done) return alwaysShow ? const LinearProgressIndicator() : const SizedBox.shrink();
-        if (s.hasError) return alwaysShow ? card(child: Text('${s.error}')) : const SizedBox.shrink();
+        if (s.connectionState != ConnectionState.done) return alwaysShow ? LinearProgressIndicator() : SizedBox.shrink();
+        if (s.hasError) return alwaysShow ? card(child: Text('${s.error}')) : SizedBox.shrink();
         final list = (s.data!['sessions'] as List).cast<Map<String, dynamic>>();
-        if (list.isEmpty && !alwaysShow) return const SizedBox.shrink();
+        if (list.isEmpty && !alwaysShow) return SizedBox.shrink();
         return Padding(
-          padding: const EdgeInsets.only(bottom: 12),
+          padding: EdgeInsets.only(bottom: 12),
           child: card(
             color: navy,
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(t('Your sessions'), style: const TextStyle(color: marigold, fontWeight: FontWeight.w700, fontSize: 15)),
-              const SizedBox(height: 8),
-              if (list.isEmpty) const Text('You have no classes scheduled in the next two weeks.', style: TextStyle(color: Color(0xFFD9DCEC))),
+              Text(t('Your sessions'), style: TextStyle(color: marigold, fontWeight: FontWeight.w700, fontSize: 15)),
+              SizedBox(height: 8),
+              if (list.isEmpty) Text('You have no classes scheduled in the next two weeks.', style: TextStyle(color: Color(0xFFD9DCEC))),
               for (final i in list)
                 Padding(
-                  padding: const EdgeInsets.only(bottom: 10),
+                  padding: EdgeInsets.only(bottom: 10),
                   child: Row(children: [
                     Expanded(
                       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                        Text('${i['day']} · ${_clock(i['start_time'].toString())}', style: const TextStyle(color: Color(0xFFD9DCEC), fontSize: 13)),
-                        Text(i['segment'].toString(), style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700, fontSize: 16)),
-                        Text(i['program'].toString(), style: const TextStyle(color: Color(0xFFD9DCEC), fontSize: 13)),
+                        Text('${i['day']} · ${_clock(i['start_time'].toString())}', style: TextStyle(color: Color(0xFFD9DCEC), fontSize: 13)),
+                        Text(i['segment'].toString(), style: TextStyle(color: Colors.white, fontWeight: FontWeight.w700, fontSize: 16)),
+                        Text(i['program'].toString(), style: TextStyle(color: Color(0xFFD9DCEC), fontSize: 13)),
                       ]),
                     ),
                     FilledButton(

@@ -63,21 +63,21 @@ class _InviteScreenState extends State<InviteScreen> {
   Widget build(BuildContext context) {
     final codes = <String>{for (final c in countries) c[1]}.toList();
     return Scaffold(
-      appBar: AppBar(title: const Text('Invite friends'), backgroundColor: ground),
-      body: ListView(padding: const EdgeInsets.all(20), children: [
+      appBar: AppBar(title: Text('Invite friends'), backgroundColor: ground),
+      body: ListView(padding: EdgeInsets.all(20), children: [
         FutureBuilder<Map<String, dynamic>>(
           future: _programs,
           builder: (c, s) {
-            if (!s.hasData) return const Padding(padding: EdgeInsets.only(bottom: 12), child: LinearProgressIndicator());
+            if (!s.hasData) return Padding(padding: EdgeInsets.only(bottom: 12), child: LinearProgressIndicator());
             final all = (s.data!['programs'] as List).cast<Map<String, dynamic>>();
             final list = all.where((p) => p['status'] == 'approved' || isSuperAdmin).toList();
             if (program == null && list.length == 1) program = list.first;
             return Padding(
-              padding: const EdgeInsets.only(bottom: 12),
+              padding: EdgeInsets.only(bottom: 12),
               child: DropdownButtonFormField<int>(
                 isExpanded: true,
                 value: program == null ? null : program!['id'] as int,
-                decoration: const InputDecoration(labelText: 'Invite to which program? *'),
+                decoration: InputDecoration(labelText: 'Invite to which program? *'),
                 items: [for (final p in list) DropdownMenuItem(value: p['id'] as int, child: Text(p['name'].toString()))],
                 onChanged: (v) => setState(() => program = list.firstWhere((p) => p['id'] == v)),
               ),
@@ -90,50 +90,50 @@ class _InviteScreenState extends State<InviteScreen> {
             child: DropdownButtonFormField<String>(
               isExpanded: true,
               value: code,
-              decoration: const InputDecoration(labelText: 'Code'),
+              decoration: InputDecoration(labelText: 'Code'),
               items: [for (final c in codes) DropdownMenuItem(value: c, child: Text('+$c'))],
               onChanged: (v) => setState(() => code = v ?? '91'),
             ),
           ),
-          const SizedBox(width: 10),
-          Expanded(child: TextField(controller: phone, keyboardType: TextInputType.phone, decoration: const InputDecoration(labelText: 'Friend\'s WhatsApp number'))),
+          SizedBox(width: 10),
+          Expanded(child: TextField(controller: phone, keyboardType: TextInputType.phone, decoration: InputDecoration(labelText: 'Friend\'s WhatsApp number'))),
         ]),
-        const SizedBox(height: 12),
+        SizedBox(height: 12),
         SizedBox(
           height: 48,
           child: FilledButton(
-            style: FilledButton.styleFrom(backgroundColor: const Color(0xFF0F7A3D)),
+            style: FilledButton.styleFrom(backgroundColor: Color(0xFF0F7A3D)),
             onPressed: busy ? null : send,
-            child: const Text('Send invite on WhatsApp', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
+            child: Text('Send invite on WhatsApp', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
           ),
         ),
-        const SizedBox(height: 20),
-        const Text('My invitations', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700, color: navy)),
-        const SizedBox(height: 6),
-        const Text('Invite sent: message sent on WhatsApp. Joined app: they signed up. Awaiting approval: they asked to join a program. Approved: they are in.',
+        SizedBox(height: 20),
+        Text('My invitations', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700, color: titleInk)),
+        SizedBox(height: 6),
+        Text('Invite sent: message sent on WhatsApp. Joined app: they signed up. Awaiting approval: they asked to join a program. Approved: they are in.',
             style: TextStyle(color: muted, fontSize: 13)),
-        const SizedBox(height: 10),
+        SizedBox(height: 10),
         FutureBuilder<Map<String, dynamic>>(
           future: _future,
           builder: (c, s) {
-            if (s.connectionState != ConnectionState.done) return const LinearProgressIndicator();
+            if (s.connectionState != ConnectionState.done) return LinearProgressIndicator();
             if (s.hasError) return Text('${s.error}');
             final list = (s.data!['invites'] as List).cast<Map<String, dynamic>>();
-            if (list.isEmpty) return const Text('You have not invited anyone yet.', style: TextStyle(color: muted));
+            if (list.isEmpty) return Text('You have not invited anyone yet.', style: TextStyle(color: muted));
             return Column(children: [
               for (final i in list)
                 Container(
-                  margin: const EdgeInsets.only(bottom: 8),
-                  padding: const EdgeInsets.all(12),
-                  decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(12)),
+                  margin: EdgeInsets.only(bottom: 8),
+                  padding: EdgeInsets.all(12),
+                  decoration: BoxDecoration(color: surface, borderRadius: BorderRadius.circular(12)),
                   child: Row(children: [
                     Expanded(
                       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                        Text((i['name'] ?? '+${i['phone']}').toString(), style: const TextStyle(fontWeight: FontWeight.w700)),
-                        Text('${i['name'] != null ? '+${i['phone']} · ' : ''}${i['program'] ?? ''}', style: const TextStyle(color: muted, fontSize: 13)),
+                        Text((i['name'] ?? '+${i['phone']}').toString(), style: TextStyle(fontWeight: FontWeight.w700)),
+                        Text('${i['name'] != null ? '+${i['phone']} · ' : ''}${i['program'] ?? ''}', style: TextStyle(color: muted, fontSize: 13)),
                       ]),
                     ),
-                    Text(labels[i['status']] ?? '', style: const TextStyle(fontWeight: FontWeight.w700, color: navy)),
+                    Text(labels[i['status']] ?? '', style: TextStyle(fontWeight: FontWeight.w700, color: titleInk)),
                   ]),
                 ),
             ]);

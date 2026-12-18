@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:typed_data';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:http/http.dart' as http;
 
@@ -47,6 +48,29 @@ class Api {
     if (r.statusCode >= 400) throw ApiError(data['error']?.toString() ?? 'Error ${r.statusCode}');
     return data;
   }
+
+  // Profile pictures, kept in memory once fetched.
+  static final Map<int, Future<Uint8List?>> _photos = {};
+  static void forgetPhoto(int id) => _photos.remove(id);
+  static Future<Uint8List?> photoBytes(int id) => _photos.putIfAbsent(id, () async {
+        try {
+          final user = FirebaseAuth.instance.currentUser;
+          if (user == null) return null;
+          final token = await user.getIdToken();
+          final r = await http.get(Uri.parse('$base/api/photo/$id'), headers: {'Authorization': 'Bearer $token'});
+          return r.statusCode == 200 ? r.bodyBytes : null;
+        } catch (e) {
+          return null;
+        }
+      });
+
+  static Future<Map<String, dynamic>> template(int id) => _call('GET', '/api/programs/$id/template');
+  static Future<Map<String, dynamic>> saveTemplate(int id, List<Map<String, dynamic>> items) =>
+      _call('PUT', '/api/programs/$id/template', body: {'items': items});
+  static Future<Map<String, dynamic>> copySchedule(int id, String start, String end, List<Map<String, dynamic>> items) =>
+      _call('POST', '/api/programs/$id/schedule-copy', body: {'start': start, 'end': end, 'items': items});
+  static Future<Map<String, dynamic>> addSampleData() => _call('POST', '/api/admin/sample-data');
+  static Future<Map<String, dynamic>> removeSampleData() => _call('DELETE', '/api/admin/sample-data');
 
   static Future<Map<String, dynamic>> session() => _call('POST', '/api/session');
   static Future<Map<String, dynamic>> saveProfile(Map<String, dynamic> body) => _call('PUT', '/api/me', body: body);

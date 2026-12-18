@@ -34,7 +34,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
       builder: (ctx) => AlertDialog(
         title: Text(n['title'].toString()),
         content: Text((n['body'] ?? '').toString()),
-        actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('OK'))],
+        actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: Text('OK'))],
       ),
     ).then((_) => setState(() {}));
   }
@@ -57,20 +57,20 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                   }
                   if (mounted) setState(() {});
                 },
-                child: const Text('Mark all as read'),
+                child: Text('Mark all as read'),
               ),
             ),
             if (canSendNotifications)
               Padding(
-                padding: const EdgeInsets.only(bottom: 12),
+                padding: EdgeInsets.only(bottom: 12),
                 child: Wrap(spacing: 8, runSpacing: 8, children: [
                   FilledButton(
                     style: FilledButton.styleFrom(backgroundColor: marigold, foregroundColor: ink),
-                    onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const SendScreen())),
+                    onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => SendScreen())),
                     child: Text(t('Send notification')),
                   ),
                   OutlinedButton(
-                    onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const SentScreen())),
+                    onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => SentScreen())),
                     child: Text(t('Sent')),
                   ),
                 ]),
@@ -78,24 +78,24 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
             FutureBuilder<Map<String, dynamic>>(
               future: _future,
               builder: (c, s) {
-                if (s.connectionState != ConnectionState.done) return const LinearProgressIndicator();
+                if (s.connectionState != ConnectionState.done) return LinearProgressIndicator();
                 if (s.hasError) return Text('${s.error}');
                 final list = (s.data!['notifications'] as List).cast<Map<String, dynamic>>();
-                if (list.isEmpty) return Text(t('No notifications yet.'), style: const TextStyle(color: muted));
+                if (list.isEmpty) return Text(t('No notifications yet.'), style: TextStyle(color: muted));
                 return Column(children: [
                   for (final n in list)
                     GestureDetector(
                       onTap: () => _open(n),
                       child: Container(
-                        margin: const EdgeInsets.only(bottom: 8),
-                        padding: const EdgeInsets.all(14),
+                        margin: EdgeInsets.only(bottom: 8),
+                        padding: EdgeInsets.all(14),
                         width: double.infinity,
-                        decoration: BoxDecoration(color: (n['is_read'] == true || _seen.contains(n['id'])) ? Colors.white : cream, borderRadius: BorderRadius.circular(12)),
+                        decoration: BoxDecoration(color: (n['is_read'] == true || _seen.contains(n['id'])) ? surface : cream, borderRadius: BorderRadius.circular(12)),
                         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                          Text(n['title'].toString(), style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 15)),
-                          if ((n['body'] ?? '').toString().isNotEmpty) Text(n['body'].toString(), maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 14)),
-                          const SizedBox(height: 4),
-                          Text('${n['sender']} · ${n['program'] ?? t('Everyone')} · ${_when(n['created_at'].toString())}', style: const TextStyle(color: muted, fontSize: 12)),
+                          Text(n['title'].toString(), style: TextStyle(fontWeight: FontWeight.w700, fontSize: 15)),
+                          if ((n['body'] ?? '').toString().isNotEmpty) Text(n['body'].toString(), maxLines: 2, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 14)),
+                          SizedBox(height: 4),
+                          Text('${n['sender']} · ${n['program'] ?? t('Everyone')} · ${_when(n['created_at'].toString())}', style: TextStyle(color: muted, fontSize: 12)),
                         ]),
                       ),
                     ),
@@ -151,7 +151,7 @@ class _SendScreenState extends State<SendScreen> {
             FutureBuilder<Map<String, dynamic>>(
               future: _programs,
               builder: (c, s) {
-                if (!s.hasData) return const LinearProgressIndicator();
+                if (!s.hasData) return LinearProgressIndicator();
                 final all = (s.data!['programs'] as List).cast<Map<String, dynamic>>();
                 final allowed = isSuperAdmin ? all : all.where((p) => p['status'] == 'approved' && p['role'] == 'manager').toList();
                 if (!chosen) {
@@ -170,17 +170,17 @@ class _SendScreenState extends State<SendScreen> {
                 );
               },
             ),
-            const SizedBox(height: 12),
+            SizedBox(height: 12),
             TextField(controller: title, decoration: InputDecoration(labelText: t('Title'))),
-            const SizedBox(height: 12),
+            SizedBox(height: 12),
             TextField(controller: body, maxLines: 5, decoration: InputDecoration(labelText: t('Message'), alignLabelWithHint: true)),
-            const SizedBox(height: 14),
+            SizedBox(height: 14),
             SizedBox(
               height: 48,
               child: FilledButton(
                 style: FilledButton.styleFrom(backgroundColor: marigold, foregroundColor: ink),
                 onPressed: busy ? null : send,
-                child: Text(busy ? '…' : t('Send'), style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
+                child: Text(busy ? '…' : t('Send'), style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
               ),
             ),
           ],
@@ -199,30 +199,30 @@ class SentScreen extends StatelessWidget {
             FutureBuilder<Map<String, dynamic>>(
               future: Api.sentNotifications(),
               builder: (c, s) {
-                if (s.connectionState != ConnectionState.done) return const LinearProgressIndicator();
+                if (s.connectionState != ConnectionState.done) return LinearProgressIndicator();
                 if (s.hasError) return Text('${s.error}');
                 final list = (s.data!['sent'] as List).cast<Map<String, dynamic>>();
-                if (list.isEmpty) return const Text('Nothing sent yet.', style: TextStyle(color: muted));
+                if (list.isEmpty) return Text('Nothing sent yet.', style: TextStyle(color: muted));
                 return Column(children: [
                   for (final n in list)
                     Container(
-                      margin: const EdgeInsets.only(bottom: 8),
-                      padding: const EdgeInsets.all(14),
+                      margin: EdgeInsets.only(bottom: 8),
+                      padding: EdgeInsets.all(14),
                       width: double.infinity,
-                      decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(12)),
+                      decoration: BoxDecoration(color: surface, borderRadius: BorderRadius.circular(12)),
                       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                        Text(n['title'].toString(), style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 15)),
-                        Text('${n['program'] ?? t('Everyone')} · ${_when(n['created_at'].toString())}', style: const TextStyle(color: muted, fontSize: 12)),
-                        const SizedBox(height: 6),
+                        Text(n['title'].toString(), style: TextStyle(fontWeight: FontWeight.w700, fontSize: 15)),
+                        Text('${n['program'] ?? t('Everyone')} · ${_when(n['created_at'].toString())}', style: TextStyle(color: muted, fontSize: 12)),
+                        SizedBox(height: 6),
                         Row(children: [
-                          Icon(Icons.done_all, size: 20, color: (n['read_count'] as int) > 0 ? const Color(0xFF1E8E4E) : const Color(0xFF8A8FA3)),
-                          const SizedBox(width: 6),
+                          Icon(Icons.done_all, size: 20, color: (n['read_count'] as int) > 0 ? Color(0xFF1E8E4E) : Color(0xFF8A8FA3)),
+                          SizedBox(width: 6),
                           Expanded(
                             child: Text(
                               (n['read_count'] as int) > 0
                                   ? 'Read by ${n['read_count']} of ${n['recipients']}'
                                   : 'Delivered to ${n['recipients']} · not read yet',
-                              style: const TextStyle(fontSize: 13),
+                              style: TextStyle(fontSize: 13),
                             ),
                           ),
                         ]),

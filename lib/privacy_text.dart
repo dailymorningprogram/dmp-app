@@ -1,4 +1,4 @@
-// Generated from the privacy policy text. Edit privacy.json on the server and keep both in step.
+// Generated from the server's privacy.json. The same text is served at /privacy.
 const List<List<String>> privacyPolicy = [
   ['Who we are', 'Daily Morning Program (DMP) is a spiritual learning initiative run by Ravindra Chaitanya, an individual, in India. This policy explains what information the DMP app collects, why, and the choices you have. You can write to us at dailymorningprogram@gmail.com.'],
   ['What we collect', 'When you sign in: your name and email address from Google or the email you register with. In your profile: legal name, initiated name, gender, date of birth, occupation, mobile number, address, city, state, country, pin code, marital status, marriage anniversary, and an optional photo. When you use the app: the programs you join, your role, the notifications you read, feedback you send, and, once Zoom classes are connected, the time you attend classes. We also store a device token so we can send you notifications.'],
@@ -10,5 +10,5 @@ const List<List<String>> privacyPolicy = [
   ['Your choices', 'You can see and correct your details in your profile, switch off birthday and wish sharing, delete your account in the app, or ask us by email to give you a copy of your information or to delete it. We will reply within a reasonable time.'],
   ['Security', 'Your data is sent over encrypted connections and kept on a protected server. No system is perfectly safe, so please keep your sign-in secure.'],
   ['Changes', 'If this policy changes, the new version will appear in the app and at dmp.krsnasakti.in/privacy with a new date.'],
-  ['Contact and complaints', 'For questions, requests or complaints about your information, write to dailymorningprogram@gmail.com. Last updated: 17 December 2026.'],
+  ['Contact and complaints', 'For questions, requests or complaints about your information, write to dailymorningprogram@gmail.com.\nLast updated: 17 December 2026.'],
 ];

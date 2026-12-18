@@ -61,47 +61,47 @@ class _FeedbackFormState extends State<FeedbackForm> {
         DropdownButtonFormField<String>(
           isExpanded: true,
           value: kind,
-          decoration: const InputDecoration(labelText: 'Type of message'),
+          decoration: InputDecoration(labelText: 'Type of message'),
           items: [for (final k in feedbackKinds) DropdownMenuItem(value: k, child: Text(k))],
           onChanged: (v) => setState(() => kind = v ?? kind),
         ),
-        const SizedBox(height: 12),
+        SizedBox(height: 12),
         DropdownButtonFormField<String>(
           isExpanded: true,
           value: to,
-          decoration: const InputDecoration(labelText: 'Send to'),
-          items: const [
+          decoration: InputDecoration(labelText: 'Send to'),
+          items: [
             DropdownMenuItem(value: 'super', child: Text('Super Admin')),
             DropdownMenuItem(value: 'manager', child: Text('Program Manager')),
           ],
           onChanged: (v) => setState(() => to = v ?? 'super'),
         ),
         if (to == 'manager') ...[
-          const SizedBox(height: 12),
+          SizedBox(height: 12),
           FutureBuilder<Map<String, dynamic>>(
             future: _programs,
             builder: (c, s) {
-              if (!s.hasData) return const LinearProgressIndicator();
+              if (!s.hasData) return LinearProgressIndicator();
               final list = (s.data!['programs'] as List).cast<Map<String, dynamic>>().where((p) => p['status'] == 'approved').toList();
               return DropdownButtonFormField<int>(
                 isExpanded: true,
                 value: programId,
-                decoration: const InputDecoration(labelText: 'Which program?'),
+                decoration: InputDecoration(labelText: 'Which program?'),
                 items: [for (final p in list) DropdownMenuItem(value: p['id'] as int, child: Text(p['name'].toString()))],
                 onChanged: (v) => setState(() => programId = v),
               );
             },
           ),
         ],
-        const SizedBox(height: 12),
-        TextField(controller: body, maxLines: 6, decoration: const InputDecoration(labelText: 'Your message', alignLabelWithHint: true)),
-        const SizedBox(height: 14),
+        SizedBox(height: 12),
+        TextField(controller: body, maxLines: 6, decoration: InputDecoration(labelText: 'Your message', alignLabelWithHint: true)),
+        SizedBox(height: 14),
         SizedBox(
           height: 48,
           child: FilledButton(
             style: FilledButton.styleFrom(backgroundColor: marigold, foregroundColor: ink),
             onPressed: busy ? null : send,
-            child: Text(busy ? '…' : 'Send', style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
+            child: Text(busy ? '…' : 'Send', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
           ),
         ),
       ],
@@ -129,10 +129,10 @@ class _FeedbackListState extends State<FeedbackList> {
         FutureBuilder<Map<String, dynamic>>(
           future: _future,
           builder: (c, s) {
-            if (s.connectionState != ConnectionState.done) return const LinearProgressIndicator();
+            if (s.connectionState != ConnectionState.done) return LinearProgressIndicator();
             if (s.hasError) return Text('${s.error}');
             final list = (s.data!['items'] as List).cast<Map<String, dynamic>>();
-            if (list.isEmpty) return const Text('Nothing here yet.', style: TextStyle(color: muted));
+            if (list.isEmpty) return Text('Nothing here yet.', style: TextStyle(color: muted));
             return Column(children: [
               for (final f in list)
                 GestureDetector(
@@ -141,21 +141,21 @@ class _FeedbackListState extends State<FeedbackList> {
                     setState(() => _future = widget.inbox ? Api.feedbackInbox() : Api.myFeedback());
                   },
                   child: Container(
-                    margin: const EdgeInsets.only(bottom: 8),
-                    padding: const EdgeInsets.all(14),
+                    margin: EdgeInsets.only(bottom: 8),
+                    padding: EdgeInsets.all(14),
                     width: double.infinity,
-                    decoration: BoxDecoration(color: (widget.inbox && f['is_read'] != true) ? cream : Colors.white, borderRadius: BorderRadius.circular(12)),
+                    decoration: BoxDecoration(color: (widget.inbox && f['is_read'] != true) ? cream : surface, borderRadius: BorderRadius.circular(12)),
                     child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                       Row(children: [
-                        Expanded(child: Text(f['kind'].toString(), style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 15))),
+                        Expanded(child: Text(f['kind'].toString(), style: TextStyle(fontWeight: FontWeight.w700, fontSize: 15))),
                         if (!widget.inbox) _ticks(f['is_read'] == true),
                       ]),
                       Text(f['body'].toString(), maxLines: 2, overflow: TextOverflow.ellipsis),
-                      const SizedBox(height: 4),
+                      SizedBox(height: 4),
                       Text(
                         '${widget.inbox ? '${f['sender']} · ' : (f['to_role'] == 'super' ? 'To Super Admin · ' : 'To ${f['program'] ?? 'Program Manager'} · ')}${_when(f['created_at'].toString())}'
                         '${(f['replies'] as int) > 0 ? ' · ${f['replies']} repl${f['replies'] == 1 ? 'y' : 'ies'}' : ''}',
-                        style: const TextStyle(color: muted, fontSize: 12),
+                        style: TextStyle(color: muted, fontSize: 12),
                       ),
                     ]),
                   ),
@@ -209,7 +209,7 @@ class _FeedbackThreadState extends State<FeedbackThread> {
         FutureBuilder<Map<String, dynamic>>(
           future: _future,
           builder: (c, s) {
-            if (s.connectionState != ConnectionState.done) return const LinearProgressIndicator();
+            if (s.connectionState != ConnectionState.done) return LinearProgressIndicator();
             if (s.hasError) return Text('${s.error}');
             final item = s.data!['item'] as Map<String, dynamic>;
             final replies = (s.data!['replies'] as List).cast<Map<String, dynamic>>();
@@ -218,38 +218,38 @@ class _FeedbackThreadState extends State<FeedbackThread> {
               card(
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                   Row(children: [
-                    Expanded(child: Text(item['kind'].toString(), style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 16))),
+                    Expanded(child: Text(item['kind'].toString(), style: TextStyle(fontWeight: FontWeight.w700, fontSize: 16))),
                     if (isSender) _ticks(item['is_read'] == true),
                   ]),
-                  Text('${item['sender']} · ${_when(item['created_at'].toString())}', style: const TextStyle(color: muted, fontSize: 12)),
-                  const SizedBox(height: 8),
-                  Text(item['body'].toString(), style: const TextStyle(fontSize: 15, height: 1.4)),
+                  Text('${item['sender']} · ${_when(item['created_at'].toString())}', style: TextStyle(color: muted, fontSize: 12)),
+                  SizedBox(height: 8),
+                  Text(item['body'].toString(), style: TextStyle(fontSize: 15, height: 1.4)),
                   if (isSender)
                     Padding(
-                      padding: const EdgeInsets.only(top: 8),
-                      child: Text(item['is_read'] == true ? 'Read' : 'Delivered, not read yet', style: const TextStyle(color: muted, fontSize: 12)),
+                      padding: EdgeInsets.only(top: 8),
+                      child: Text(item['is_read'] == true ? 'Read' : 'Delivered, not read yet', style: TextStyle(color: muted, fontSize: 12)),
                     ),
                 ]),
               ),
-              const SizedBox(height: 10),
+              SizedBox(height: 10),
               for (final r in replies)
                 Align(
                   alignment: r['mine'] == true ? Alignment.centerRight : Alignment.centerLeft,
                   child: Container(
-                    margin: const EdgeInsets.only(bottom: 8),
-                    padding: const EdgeInsets.all(12),
+                    margin: EdgeInsets.only(bottom: 8),
+                    padding: EdgeInsets.all(12),
                     constraints: BoxConstraints(maxWidth: MediaQuery.of(context).size.width * 0.78),
-                    decoration: BoxDecoration(color: r['mine'] == true ? cream : Colors.white, borderRadius: BorderRadius.circular(12)),
+                    decoration: BoxDecoration(color: r['mine'] == true ? cream : surface, borderRadius: BorderRadius.circular(12)),
                     child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                      Text('${r['mine'] == true ? 'You' : r['name']} · ${_when(r['created_at'].toString())}', style: const TextStyle(color: muted, fontSize: 11)),
-                      const SizedBox(height: 2),
-                      Text(r['body'].toString(), style: const TextStyle(fontSize: 14)),
+                      Text('${r['mine'] == true ? 'You' : r['name']} · ${_when(r['created_at'].toString())}', style: TextStyle(color: muted, fontSize: 11)),
+                      SizedBox(height: 2),
+                      Text(r['body'].toString(), style: TextStyle(fontSize: 14)),
                     ]),
                   ),
                 ),
-              const SizedBox(height: 6),
-              TextField(controller: reply, maxLines: 3, decoration: const InputDecoration(labelText: 'Write a reply')),
-              const SizedBox(height: 8),
+              SizedBox(height: 6),
+              TextField(controller: reply, maxLines: 3, decoration: InputDecoration(labelText: 'Write a reply')),
+              SizedBox(height: 8),
               FilledButton(onPressed: busy ? null : send, child: Text(busy ? '…' : 'Send reply')),
             ]);
           },

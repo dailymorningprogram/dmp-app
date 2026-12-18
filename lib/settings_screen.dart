@@ -20,14 +20,36 @@ class _SettingsScreenState extends State<SettingsScreen> {
       child: Container(
         constraints: const BoxConstraints(minHeight: 50),
         child: Row(children: [
-          Icon(icon, color: navy, size: 22),
+          Icon(icon, color: titleInk, size: 22),
           const SizedBox(width: 12),
           Expanded(child: Text(label, style: const TextStyle(fontSize: 15))),
-          const Text('›', style: TextStyle(color: muted, fontSize: 20)),
+          Text('›', style: TextStyle(color: muted, fontSize: 20)),
         ]),
       ),
     );
   }
+
+  // A small rounded choice button.
+  Widget _chip(String label, bool selected, VoidCallback onTap, {IconData? icon}) {
+    return GestureDetector(
+      onTap: onTap,
+      child: Container(
+        height: 38,
+        padding: const EdgeInsets.symmetric(horizontal: 12),
+        decoration: BoxDecoration(
+          color: selected ? navy : surface,
+          border: Border.all(color: selected ? navy : border),
+          borderRadius: BorderRadius.circular(19),
+        ),
+        child: Row(mainAxisSize: MainAxisSize.min, children: [
+          if (icon != null) ...[Icon(icon, size: 16, color: selected ? Colors.white : ink), const SizedBox(width: 5)],
+          Text(label, style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: selected ? Colors.white : ink)),
+        ]),
+      ),
+    );
+  }
+
+  Widget _title(String s) => Padding(padding: const EdgeInsets.only(bottom: 8), child: Text(s, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 16)));
 
   @override
   Widget build(BuildContext context) {
@@ -38,30 +60,18 @@ class _SettingsScreenState extends State<SettingsScreen> {
       children: [
         card(
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            const Text('Text size', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 16)),
+            _title('Text size'),
             ValueListenableBuilder<int>(
               valueListenable: fontStep,
               builder: (c, step, _) => Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Slider(
-                  min: 0,
-                  max: 4,
-                  divisions: 4,
-                  value: step.toDouble(),
-                  label: fontNames[step],
-                  activeColor: navy,
-                  onChanged: (v) {
-                    fontStep.value = v.round();
-                    saveSetting('font', v.round());
-                  },
-                ),
                 Wrap(spacing: 6, runSpacing: 6, children: [
                   for (var i = 0; i < fontNames.length; i++)
-                    Pill(fontNames[i], i == step, () {
+                    _chip(fontNames[i], i == step, () {
                       fontStep.value = i;
                       saveSetting('font', i);
                     }),
                 ]),
-                const SizedBox(height: 10),
+                const SizedBox(height: 8),
                 const Text('Hare Krishna! This is how the text will look.', style: TextStyle(fontSize: 15)),
               ]),
             ),
@@ -69,9 +79,52 @@ class _SettingsScreenState extends State<SettingsScreen> {
         ),
         const SizedBox(height: 12),
         card(
+          child: ValueListenableBuilder<int>(
+            valueListenable: themeIndex,
+            builder: (c, th, _) => ValueListenableBuilder<int>(
+              valueListenable: modeIndex,
+              builder: (c2, md, _) => Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                _title('Colour theme'),
+                Wrap(spacing: 12, runSpacing: 8, children: [
+                  for (var i = 0; i < themeChoices.length; i++)
+                    GestureDetector(
+                      onTap: () => applyLook(i, md),
+                      child: Container(
+                        width: 44,
+                        height: 44,
+                        decoration: BoxDecoration(
+                          shape: BoxShape.circle,
+                          color: themeChoices[i].primary,
+                          border: Border.all(color: i == th ? ink : Colors.transparent, width: 3),
+                        ),
+                        alignment: Alignment.center,
+                        child: Container(
+                          width: i == th ? 16 : 14,
+                          height: i == th ? 16 : 14,
+                          decoration: BoxDecoration(shape: BoxShape.circle, color: themeChoices[i].accent),
+                          child: i == th ? const Icon(Icons.check, size: 12, color: Color(0xFF1B1D29)) : null,
+                        ),
+                      ),
+                    ),
+                ]),
+                const SizedBox(height: 4),
+                Text(themeChoices[th].name, style: TextStyle(color: muted, fontSize: 13)),
+                const SizedBox(height: 10),
+                _title('Appearance'),
+                Wrap(spacing: 6, runSpacing: 6, children: [
+                  _chip('Light', md == 0, () => applyLook(th, 0), icon: Icons.light_mode_outlined),
+                  _chip('Dark', md == 1, () => applyLook(th, 1), icon: Icons.dark_mode_outlined),
+                  _chip('Warm', md == 2, () => applyLook(th, 2), icon: Icons.wb_twilight),
+                ]),
+              ]),
+            ),
+          ),
+        ),
+        const SizedBox(height: 12),
+        card(
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            const Text('Time zone', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 16)),
-            const Text('Used for "Good morning / afternoon / evening". Class times are always shown in India time (IST).', style: TextStyle(color: muted, fontSize: 13)),
+            _title('Time zone'),
+            Text('Used for "Good morning / afternoon / evening" and today\'s date. Class times are always shown in India time (IST).', style: TextStyle(color: muted, fontSize: 13)),
             const SizedBox(height: 8),
             ValueListenableBuilder<int>(
               valueListenable: tzMinutes,
@@ -92,31 +145,16 @@ class _SettingsScreenState extends State<SettingsScreen> {
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
           child: Column(children: [
             _link('Send a message (issue, feedback, idea)', Icons.mail_outline, () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const FeedbackForm()))),
-            const Divider(height: 1),
+            Divider(height: 1, color: hairline),
             _link('My messages', Icons.done_all, () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const FeedbackList(inbox: false)))),
-            if (canReceive) const Divider(height: 1),
+            if (canReceive) Divider(height: 1, color: hairline),
             if (canReceive) _link('Messages received', Icons.inbox_outlined, () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const FeedbackList(inbox: true)))),
-          ]),
-        ),
-        const SizedBox(height: 12),
-        card(
-          color: cream,
-          child: const Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text('My progress', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 16)),
-            SizedBox(height: 4),
-            Text('Points, badges and long-term standing based on your attendance and steady practice will appear here. Colour themes and dark mode are also coming.',
-                style: TextStyle(fontSize: 14, height: 1.4)),
-          ]),
-        ),
-        const SizedBox(height: 12),
-        card(
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
-          child: Column(children: [
+            Divider(height: 1, color: hairline),
             _link('Privacy policy', Icons.privacy_tip_outlined, () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const PrivacyScreen()))),
           ]),
         ),
         const SizedBox(height: 16),
-        const Center(child: Text('Daily Morning Program\nVersion $appVersion (build $buildNumber)', textAlign: TextAlign.center, style: TextStyle(color: muted, fontSize: 13))),
+        Center(child: Text('Daily Morning Program\nVersion $appVersion (build $buildNumber)', textAlign: TextAlign.center, style: TextStyle(color: muted, fontSize: 13))),
       ],
     );
   }
@@ -133,7 +171,7 @@ class PrivacyScreen extends StatelessWidget {
         for (final s in privacyPolicy) ...[
           Text(s[0], style: heading(18)),
           const SizedBox(height: 4),
-          Text(s[1], style: const TextStyle(fontSize: 14, height: 1.5)),
+          LinkText(s[1], style: TextStyle(fontSize: 14, height: 1.5, color: ink)),
           const SizedBox(height: 14),
         ],
       ],

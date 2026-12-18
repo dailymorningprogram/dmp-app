@@ -40,16 +40,16 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
       backgroundColor: navy,
       body: SafeArea(
         child: Padding(
-          padding: const EdgeInsets.fromLTRB(28, 56, 28, 24),
+          padding: EdgeInsets.fromLTRB(28, 56, 28, 24),
           child: Column(children: [
-            const Icon(Icons.spa_outlined, size: 96, color: marigold),
-            const SizedBox(height: 20),
-            const Text('Daily Morning Program',
+            Icon(Icons.spa_outlined, size: 96, color: marigold),
+            SizedBox(height: 20),
+            Text('Daily Morning Program',
                 textAlign: TextAlign.center, style: TextStyle(color: Color(0xFFFBF8F1), fontSize: 32, height: 1.15)),
-            const SizedBox(height: 14),
-            const Text('Hare Krishna! Rise early, hear, chant and grow together.',
+            SizedBox(height: 14),
+            Text('Hare Krishna! Rise early, hear, chant and grow together.',
                 textAlign: TextAlign.center, style: TextStyle(color: Color(0xFFD9DCEC), fontSize: 18, height: 1.5)),
-            const Spacer(),
+            Spacer(),
             CheckboxListTile(
               value: agreed,
               onChanged: (v) => setState(() => agreed = v ?? false),
@@ -57,30 +57,30 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
               contentPadding: EdgeInsets.zero,
               checkColor: ink,
               activeColor: marigold,
-              side: const BorderSide(color: Color(0xFFBFC4DD)),
-              title: const Text('I agree to the Privacy Policy, which explains how attendance is recorded.',
+              side: BorderSide(color: Color(0xFFBFC4DD)),
+              title: Text('I agree to the Privacy Policy, which explains how attendance is recorded.',
                   style: TextStyle(color: Color(0xFFBFC4DD), fontSize: 14)),
             ),
-            const SizedBox(height: 8),
+            SizedBox(height: 8),
             SizedBox(
               width: double.infinity,
               height: 52,
               child: FilledButton(
                 style: FilledButton.styleFrom(backgroundColor: marigold, foregroundColor: ink, shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12))),
                 onPressed: agreed && !busy ? google : null,
-                child: Text(busy ? 'Please wait…' : 'Continue with Google', style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700)),
+                child: Text(busy ? 'Please wait…' : 'Continue with Google', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700)),
               ),
             ),
-            const SizedBox(height: 12),
+            SizedBox(height: 12),
             SizedBox(
               width: double.infinity,
               height: 52,
               child: OutlinedButton(
-                style: OutlinedButton.styleFrom(foregroundColor: Colors.white, side: const BorderSide(color: marigold, width: 1.5), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12))),
+                style: OutlinedButton.styleFrom(foregroundColor: Colors.white, side: BorderSide(color: marigold, width: 1.5), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12))),
                 onPressed: agreed && !busy
-                    ? () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const EmailScreen()))
+                    ? () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => EmailScreen()))
                     : null,
-                child: const Text('Sign up or sign in with email', style: TextStyle(fontSize: 17)),
+                child: Text('Sign up or sign in with email', style: TextStyle(fontSize: 17)),
               ),
             ),
           ]),
@@ -138,22 +138,22 @@ class _EmailScreenState extends State<EmailScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(title: Text(creating ? 'Create account' : 'Sign in'), backgroundColor: ground),
-      body: ListView(padding: const EdgeInsets.all(20), children: [
-        TextField(controller: email, keyboardType: TextInputType.emailAddress, decoration: const InputDecoration(labelText: 'Email')),
-        const SizedBox(height: 12),
-        TextField(controller: password, obscureText: true, decoration: const InputDecoration(labelText: 'Password (6 or more characters)')),
-        const SizedBox(height: 20),
+      body: ListView(padding: EdgeInsets.all(20), children: [
+        TextField(controller: email, keyboardType: TextInputType.emailAddress, decoration: InputDecoration(labelText: 'Email')),
+        SizedBox(height: 12),
+        TextField(controller: password, obscureText: true, decoration: InputDecoration(labelText: 'Password (6 or more characters)')),
+        SizedBox(height: 20),
         SizedBox(
           height: 50,
           child: FilledButton(
             style: FilledButton.styleFrom(backgroundColor: marigold, foregroundColor: ink),
             onPressed: busy ? null : submit,
-            child: Text(creating ? 'Create account' : 'Sign in', style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 16)),
+            child: Text(creating ? 'Create account' : 'Sign in', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 16)),
           ),
         ),
         TextButton(onPressed: () => setState(() => creating = !creating), child: Text(creating ? 'I already have an account' : 'Create a new account')),
-        if (!creating) TextButton(onPressed: reset, child: const Text('Forgot password?')),
-        if (creating) const Text('We will email you a link to verify your address.', style: TextStyle(color: muted)),
+        if (!creating) TextButton(onPressed: reset, child: Text('Forgot password?')),
+        if (creating) Text('We will email you a link to verify your address.', style: TextStyle(color: muted)),
       ]),
     );
   }
@@ -189,18 +189,18 @@ class _VerifyEmailScreenState extends State<VerifyEmailScreen> {
     return Scaffold(
       body: SafeArea(
         child: Padding(
-          padding: const EdgeInsets.all(24),
+          padding: EdgeInsets.all(24),
           child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
-            const Icon(Icons.mark_email_unread_outlined, size: 64, color: navy),
-            const SizedBox(height: 16),
-            Text('Please verify your email\n$e', textAlign: TextAlign.center, style: const TextStyle(fontSize: 20)),
-            const SizedBox(height: 8),
-            const Text('Open the link we sent you, then come back and tap the button.', textAlign: TextAlign.center, style: TextStyle(color: muted)),
-            const SizedBox(height: 20),
-            FilledButton(onPressed: check, child: const Text('I have verified')),
-            TextButton(onPressed: resend, child: const Text('Send the email again')),
-            TextButton(onPressed: signOutEverywhere, child: const Text('Use a different account')),
-            if (note.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 8), child: Text(note, textAlign: TextAlign.center)),
+            Icon(Icons.mark_email_unread_outlined, size: 64, color: titleInk),
+            SizedBox(height: 16),
+            Text('Please verify your email\n$e', textAlign: TextAlign.center, style: TextStyle(fontSize: 20)),
+            SizedBox(height: 8),
+            Text('Open the link we sent you, then come back and tap the button.', textAlign: TextAlign.center, style: TextStyle(color: muted)),
+            SizedBox(height: 20),
+            FilledButton(onPressed: check, child: Text('I have verified')),
+            TextButton(onPressed: resend, child: Text('Send the email again')),
+            TextButton(onPressed: signOutEverywhere, child: Text('Use a different account')),
+            if (note.isNotEmpty) Padding(padding: EdgeInsets.only(top: 8), child: Text(note, textAlign: TextAlign.center)),
           ]),
         ),
       ),

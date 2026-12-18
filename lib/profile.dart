@@ -6,7 +6,6 @@ import 'package:image_picker/image_picker.dart';
 import 'api.dart';
 import 'countries.dart';
 import 'i18n.dart';
-import 'invite.dart';
 import 'main.dart';
 import 'manage.dart';
 import 'settings_screen.dart';
@@ -86,7 +85,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
   Future<void> pickDate(bool isDob) async {
     final current = DateTime.tryParse((isDob ? dob : anniversary) ?? '');
-    final first = isDob ? DateTime(1900) : (DateTime.tryParse(dob ?? '') ?? DateTime(1900)).add(const Duration(days: 1));
+    final first = isDob ? DateTime(1900) : (DateTime.tryParse(dob ?? '') ?? DateTime(1900)).add(Duration(days: 1));
     var initial = current ?? (isDob ? DateTime(1990) : DateTime.now());
     if (initial.isBefore(first)) initial = first;
     if (initial.isAfter(DateTime.now())) initial = DateTime.now();
@@ -105,13 +104,15 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
   Future<void> pickPhoto(ImageSource source) async {
     try {
-      final f = await ImagePicker().pickImage(source: source, maxWidth: 400, maxHeight: 400, imageQuality: 70);
+      final f = await ImagePicker().pickImage(source: source, maxWidth: 256, maxHeight: 256, imageQuality: 65);
       if (f == null) return;
       final bytes = await f.readAsBytes();
       final data = base64Encode(bytes);
       setState(() => photoData = data);
       // Save the photo straight away, so it is not lost if the form is not submitted.
       await Api.saveProfile({'photo_data': data});
+      final myId = u['id'];
+      if (myId is int) Api.forgetPhoto(myId);
       if (mounted) msg('Photo saved.');
     } catch (e) {
       msg('Could not save the photo: $e');
@@ -124,16 +125,16 @@ class _ProfileScreenState extends State<ProfileScreen> {
       builder: (c) => SafeArea(
         child: Wrap(children: [
           ListTile(
-            leading: const Icon(Icons.photo_camera_outlined),
-            title: const Text('Take a photo'),
+            leading: Icon(Icons.photo_camera_outlined),
+            title: Text('Take a photo'),
             onTap: () {
               Navigator.pop(c);
               pickPhoto(ImageSource.camera);
             },
           ),
           ListTile(
-            leading: const Icon(Icons.photo_library_outlined),
-            title: const Text('Choose from gallery'),
+            leading: Icon(Icons.photo_library_outlined),
+            title: Text('Choose from gallery'),
             onTap: () {
               Navigator.pop(c);
               pickPhoto(ImageSource.gallery);
@@ -222,11 +223,11 @@ class _ProfileScreenState extends State<ProfileScreen> {
     final ok = await showDialog<bool>(
       context: context,
       builder: (c) => AlertDialog(
-        title: const Text('Delete my account?'),
-        content: const Text('This removes your profile and program memberships for good.'),
+        title: Text('Delete my account?'),
+        content: Text('This removes your profile and program memberships for good.'),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Cancel')),
-          TextButton(onPressed: () => Navigator.pop(c, true), child: const Text('Delete', style: TextStyle(color: Color(0xFFA52A1F)))),
+          TextButton(onPressed: () => Navigator.pop(c, false), child: Text('Cancel')),
+          TextButton(onPressed: () => Navigator.pop(c, true), child: Text('Delete', style: TextStyle(color: Color(0xFFA52A1F)))),
         ],
       ),
     );
@@ -266,110 +267,155 @@ class _ProfileScreenState extends State<ProfileScreen> {
   Widget build(BuildContext context) {
     final p = photo;
     final invitedBy = _s('invited_by_name');
-    final body = ListView(padding: const EdgeInsets.all(20), children: [
+    final body = ListView(padding: EdgeInsets.all(20), children: [
       widget.first
           ? Text(t('Welcome! Please complete your profile'), style: heading(22))
           : TabHeader(t('My profile'), size: 24),
-      const SizedBox(height: 4),
-      Text(t('Fields marked * are required.'), style: const TextStyle(color: muted, fontSize: 14)),
-      const SizedBox(height: 16),
-      Center(
-        child: Column(children: [
-          CircleAvatar(
-            radius: 46,
-            backgroundColor: navy,
-            backgroundImage: p,
-            child: p == null
-                ? Text(legal.text.isEmpty ? 'A' : legal.text.trim()[0].toUpperCase(), style: const TextStyle(fontSize: 36, color: marigold, fontWeight: FontWeight.w700))
-                : null,
-          ),
-          const SizedBox(height: 8),
-          OutlinedButton(onPressed: photoMenu, child: Text(t('Change photo'))),
-          if (invitedBy.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 6), child: Text('Invited by: $invitedBy', style: const TextStyle(color: muted))),
-        ]),
-      ),
-      const SizedBox(height: 12),
+      SizedBox(height: 4),
+      Text(t('Fields marked * are required.'), style: TextStyle(color: muted, fontSize: 14)),
+      SizedBox(height: 16),
+      if (widget.first)
+        Center(
+          child: Column(children: [
+            CircleAvatar(
+              radius: 46,
+              backgroundColor: navy,
+              backgroundImage: p,
+              child: p == null
+                  ? Text(legal.text.isEmpty ? 'A' : legal.text.trim()[0].toUpperCase(), style: TextStyle(fontSize: 36, color: marigold, fontWeight: FontWeight.w700))
+                  : null,
+            ),
+            const SizedBox(height: 8),
+            OutlinedButton(onPressed: photoMenu, child: Text(t('Change photo'))),
+          ]),
+        ),
       if (!widget.first) ...[
-        Align(
-          alignment: Alignment.centerRight,
-          child: OutlinedButton.icon(
-            onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const SettingsScreen())),
-            icon: const Icon(Icons.settings_outlined, size: 20),
-            label: const Text('Settings'),
-          ),
+        Container(
+          padding: const EdgeInsets.all(12),
+          decoration: BoxDecoration(color: surface, borderRadius: BorderRadius.circular(16)),
+          child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            GestureDetector(
+              onTap: photoMenu,
+              child: Stack(children: [
+                CircleAvatar(
+                  radius: 36,
+                  backgroundColor: navy,
+                  backgroundImage: p,
+                  child: p == null
+                      ? Text(legal.text.isEmpty ? 'A' : legal.text.trim()[0].toUpperCase(), style: TextStyle(fontSize: 28, color: marigold, fontWeight: FontWeight.w700))
+                      : null,
+                ),
+                Positioned(
+                  right: 0,
+                  bottom: 0,
+                  child: Container(
+                    width: 24,
+                    height: 24,
+                    decoration: BoxDecoration(color: marigold, shape: BoxShape.circle),
+                    child: const Icon(Icons.photo_camera, size: 14, color: Color(0xFF1B1D29)),
+                  ),
+                ),
+              ]),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text(initiated.text.trim().isNotEmpty ? initiated.text.trim() : legal.text.trim(), style: heading(20), maxLines: 2, overflow: TextOverflow.ellipsis),
+                if (invitedBy.isNotEmpty) Text('Invited by: $invitedBy', style: TextStyle(color: muted, fontSize: 12.5)),
+                const SizedBox(height: 6),
+                Wrap(spacing: 6, runSpacing: 6, children: [
+                  for (final l in roleLines)
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
+                      decoration: BoxDecoration(color: cream, borderRadius: BorderRadius.circular(12)),
+                      child: Text(l, style: const TextStyle(fontSize: 12.5)),
+                    ),
+                ]),
+              ]),
+            ),
+            const SizedBox(width: 8),
+            RoundBtn(
+              onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const SettingsScreen())),
+              child: Icon(Icons.settings_outlined, size: 22, color: ink),
+            ),
+          ]),
         ),
         const SizedBox(height: 10),
-        SizedBox(
-          height: 48,
-          child: FilledButton.icon(
-            style: FilledButton.styleFrom(backgroundColor: const Color(0xFF0F7A3D)),
-            onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => InviteScreen(myName: legal.text.trim()))),
-            icon: const Icon(Icons.person_add_alt_1),
-            label: Text(t('Invite friends'), style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700)),
-          ),
-        ),
-        const SizedBox(height: 12),
-        Container(
-          padding: const EdgeInsets.all(14),
-          decoration: BoxDecoration(color: cream, borderRadius: BorderRadius.circular(12)),
+        card(
+          color: cream,
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text('${t('My role')}:', style: const TextStyle(fontWeight: FontWeight.w700)),
+            Row(children: [
+              const Icon(Icons.local_fire_department_outlined, size: 20, color: Color(0xFFD9822B)),
+              const SizedBox(width: 6),
+              Text(t('My progress'), style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 14)),
+            ]),
             const SizedBox(height: 4),
-            for (final l in roleLines) Padding(padding: const EdgeInsets.only(top: 2), child: Text(l, style: const TextStyle(fontSize: 14))),
+            Wrap(spacing: 18, runSpacing: 2, children: [
+              for (final x in const [['0', 'day streak'], ['0', 'points'], ['0', 'badges']])
+                Text.rich(TextSpan(children: [
+                  TextSpan(text: '${x[0]} ', style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 16)),
+                  TextSpan(text: t(x[1]), style: TextStyle(color: muted, fontSize: 13)),
+                ])),
+            ]),
+            Text(t('Points, badges and standing grow as you attend classes.'), style: TextStyle(color: muted, fontSize: 12)),
           ]),
         ),
         if (widget.isSuper) ...[
           const SizedBox(height: 10),
-          SizedBox(
-            height: 44,
-            child: OutlinedButton(
+          Wrap(spacing: 8, runSpacing: 8, children: [
+            OutlinedButton(
               onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const PreachersScreen())),
-              child: const Text('Manage preachers (guest teachers)'),
+              child: const Text('Guest teachers'),
             ),
-          ),
+            OutlinedButton(
+              onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const SampleDataScreen())),
+              child: const Text('Sample data'),
+            ),
+          ]),
         ],
         const SizedBox(height: 16),
       ],
-      TextField(controller: legal, onChanged: (_) => setState(() {}), textCapitalization: TextCapitalization.words, decoration: const InputDecoration(labelText: 'Legal name *')),
-      const SizedBox(height: 12),
-      TextField(controller: initiated, textCapitalization: TextCapitalization.words, decoration: const InputDecoration(labelText: 'Initiated name (if any)')),
-      const SizedBox(height: 12),
+      TextField(controller: legal, onChanged: (_) => setState(() {}), textCapitalization: TextCapitalization.words, decoration: InputDecoration(labelText: 'Legal name *')),
+      SizedBox(height: 12),
+      TextField(controller: initiated, textCapitalization: TextCapitalization.words, decoration: InputDecoration(labelText: 'Initiated name (if any)')),
+      SizedBox(height: 12),
       DropdownButtonFormField<String>(
         value: gender,
-        decoration: const InputDecoration(labelText: 'Gender *'),
+        decoration: InputDecoration(labelText: 'Gender *'),
         items: [for (final g in genders) DropdownMenuItem(value: g, child: Text(g))],
         onChanged: (v) => setState(() => gender = v),
       ),
-      const SizedBox(height: 12),
+      SizedBox(height: 12),
       dateField('Date of birth *', dob, () => pickDate(true)),
-      const SizedBox(height: 12),
+      SizedBox(height: 12),
       DropdownButtonFormField<String>(
         value: occupation,
-        decoration: const InputDecoration(labelText: 'Occupation *'),
+        decoration: InputDecoration(labelText: 'Occupation *'),
         items: [for (final o in occupations) DropdownMenuItem(value: o, child: Text(o))],
         onChanged: (v) => setState(() => occupation = v),
       ),
-      const SizedBox(height: 12),
+      SizedBox(height: 12),
       Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
         SizedBox(
           width: 112,
           child: DropdownButtonFormField<String>(
             isExpanded: true,
             value: code,
-            decoration: const InputDecoration(labelText: 'Code *'),
+            decoration: InputDecoration(labelText: 'Code *'),
             selectedItemBuilder: (c) => [for (final x in _codeOptions) Text('+${x[0]}')],
             items: [for (final x in _codeOptions) DropdownMenuItem(value: x[0], child: Text('+${x[0]}  ${x[1]}', overflow: TextOverflow.ellipsis))],
             onChanged: (v) => setState(() => code = v ?? '91'),
           ),
         ),
-        const SizedBox(width: 10),
-        Expanded(child: TextField(controller: mobile, keyboardType: TextInputType.phone, decoration: const InputDecoration(labelText: 'Mobile number (WhatsApp) *'))),
+        SizedBox(width: 10),
+        Expanded(child: TextField(controller: mobile, keyboardType: TextInputType.phone, decoration: InputDecoration(labelText: 'Mobile number (WhatsApp) *'))),
       ]),
-      const SizedBox(height: 12),
+      SizedBox(height: 12),
       TextField(controller: address, maxLines: 2, decoration: InputDecoration(labelText: t('Full address'))),
-      const SizedBox(height: 12),
+      SizedBox(height: 12),
       TextField(controller: city, textCapitalization: TextCapitalization.words, decoration: InputDecoration(labelText: '${t('City')} *')),
-      const SizedBox(height: 12),
+      SizedBox(height: 12),
       if (country == 'India')
         DropdownButtonFormField<String>(
           isExpanded: true,
@@ -380,7 +426,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
         )
       else
         TextField(controller: stateText, decoration: InputDecoration(labelText: '${t('State')} / Province *')),
-      const SizedBox(height: 12),
+      SizedBox(height: 12),
       DropdownButtonFormField<String>(
         isExpanded: true,
         value: country,
@@ -391,21 +437,21 @@ class _ProfileScreenState extends State<ProfileScreen> {
           code = dialOf(country);
         }),
       ),
-      const SizedBox(height: 12),
+      SizedBox(height: 12),
       TextField(
         controller: pincode,
         keyboardType: country == 'India' ? TextInputType.number : TextInputType.text,
         decoration: InputDecoration(labelText: country == 'India' ? '${t('Pin code')} *' : 'Postal code *'),
       ),
-      const SizedBox(height: 12),
+      SizedBox(height: 12),
       DropdownButtonFormField<String>(
         value: marital,
-        decoration: const InputDecoration(labelText: 'Marital status'),
+        decoration: InputDecoration(labelText: 'Marital status'),
         items: [for (final m in maritals) DropdownMenuItem(value: m, child: Text(m))],
         onChanged: (v) => setState(() => marital = v),
       ),
       if (marital == 'Married') ...[
-        const SizedBox(height: 12),
+        SizedBox(height: 12),
         dateField('Marriage anniversary', anniversary, () => pickDate(false)),
       ],
       if (under18)
@@ -414,36 +460,36 @@ class _ProfileScreenState extends State<ProfileScreen> {
           controlAffinity: ListTileControlAffinity.leading,
           value: parentOk,
           onChanged: (v) => setState(() => parentOk = v ?? false),
-          title: const Text('My parent or guardian agrees to my using this app. *'),
+          title: Text('My parent or guardian agrees to my using this app. *'),
         ),
-      const SizedBox(height: 4),
+      SizedBox(height: 4),
       CheckboxListTile(
         contentPadding: EdgeInsets.zero,
         controlAffinity: ListTileControlAffinity.leading,
-        title: const Text('Share my birthday and anniversary with my program'),
+        title: Text('Share my birthday and anniversary with my program'),
         value: shareDates,
         onChanged: (v) => setState(() => shareDates = v ?? true),
       ),
       CheckboxListTile(
         contentPadding: EdgeInsets.zero,
         controlAffinity: ListTileControlAffinity.leading,
-        title: const Text('Let members send me wishes on WhatsApp'),
+        title: Text('Let members send me wishes on WhatsApp'),
         value: allowWishes,
         onChanged: (v) => setState(() => allowWishes = v ?? true),
       ),
-      const SizedBox(height: 8),
+      SizedBox(height: 8),
       SizedBox(
         height: 50,
         child: FilledButton(
           style: FilledButton.styleFrom(backgroundColor: marigold, foregroundColor: ink),
           onPressed: busy ? null : save,
-          child: Text(busy ? 'Saving…' : t('Save profile'), style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
+          child: Text(busy ? 'Saving…' : t('Save profile'), style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
         ),
       ),
       Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
         TextButton(onPressed: signOutEverywhere, child: Text(t('Sign out'))),
         if (widget.first && widget.onSkip != null) TextButton(onPressed: widget.onSkip, child: Text(t('Skip for now'))),
-        if (!widget.first) TextButton(onPressed: deleteAccount, child: const Text('Delete my account', style: TextStyle(color: Color(0xFFA52A1F)))),
+        if (!widget.first) TextButton(onPressed: deleteAccount, child: Text('Delete my account', style: TextStyle(color: Color(0xFFA52A1F)))),
       ]),
     ]);
     return widget.first ? Scaffold(body: SafeArea(child: body)) : body;
