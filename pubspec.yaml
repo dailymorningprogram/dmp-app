@@ -17,7 +17,8 @@ dependencies:
   url_launcher: ^6.3.1
   google_fonts: ^6.2.1
   webview_flutter: ^4.10.0
-  youtube_player_iframe: ^5.2.0
+  webview_flutter_android: ^4.0.0
+  shared_preferences: ^2.3.3
   firebase_messaging: ^15.1.6
 
 flutter:
