@@ -1,13 +1,14 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:webview_flutter/webview_flutter.dart';
-import 'package:youtube_player_iframe/youtube_player_iframe.dart';
 
 import 'api.dart';
 import 'i18n.dart';
 import 'main.dart';
 import 'programs.dart';
 import 'ui.dart';
+import 'yt_player.dart';
 
 // One course: Recordings (YouTube) and Materials (documents).
 class CoursePage extends StatefulWidget {
@@ -24,30 +25,50 @@ class _CoursePageState extends State<CoursePage> {
   late final int cid = widget.course['id'] as int;
   late Future<Map<String, dynamic>> _recs = Api.recordings(cid);
   late Future<Map<String, dynamic>> _mats = Api.materials(cid);
-  YoutubePlayerController? _player;
+  YtController? _yt;
+  final GlobalKey _playerKey = GlobalKey();
   int? _playingId;
   String _nowTitle = '';
   String _nowUrl = '';
+  bool fullscreen = false;
 
   @override
   void dispose() {
-    _player?.close();
+    SystemChrome.setPreferredOrientations(DeviceOrientation.values);
+    SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
     super.dispose();
   }
 
   void play(Map<String, dynamic> r) {
-    final id = YoutubePlayerController.convertUrlToId(r['youtube_url'].toString());
+    final id = YtController.idFrom(r['youtube_url'].toString());
     if (id == null) return toast(context, 'This YouTube link looks wrong.');
     setState(() {
       _nowTitle = r['title'].toString();
       _nowUrl = r['youtube_url'].toString();
       _playingId = r['id'] as int;
-      if (_player == null) {
-        _player = YoutubePlayerController.fromVideoId(videoId: id, autoPlay: true, params: const YoutubePlayerParams(showFullscreenButton: true));
-      } else {
-        _player!.loadVideoById(videoId: id);
-      }
+      _yt ??= YtController();
+      _yt!.load(id);
     });
+  }
+
+  // Stops and removes the player (used when the playing recording is deleted).
+  void stopPlayer() {
+    if (fullscreen) setFullscreen(false);
+    setState(() {
+      _yt = null;
+      _playingId = null;
+    });
+  }
+
+  void setFullscreen(bool on) {
+    if (on) {
+      SystemChrome.setPreferredOrientations([DeviceOrientation.landscapeLeft, DeviceOrientation.landscapeRight]);
+      SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky);
+    } else {
+      SystemChrome.setPreferredOrientations(DeviceOrientation.values);
+      SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
+    }
+    setState(() => fullscreen = on);
   }
 
   Future<void> addRecording() async {
@@ -124,7 +145,7 @@ class _CoursePageState extends State<CoursePage> {
     }
   }
 
-  Widget _body(Widget? player) {
+  Widget _body() {
     return DmpPage(
       back: widget.programName,
       title: widget.course['title'].toString(),
@@ -135,7 +156,7 @@ class _CoursePageState extends State<CoursePage> {
           Expanded(child: _tabBtn('Materials')),
         ]),
         const SizedBox(height: 12),
-        if (tab == 'Recordings') ..._recordings(player),
+        if (tab == 'Recordings') ..._recordings(),
         if (tab == 'Materials') ..._materials(),
       ],
     );
@@ -154,9 +175,10 @@ class _CoursePageState extends State<CoursePage> {
     );
   }
 
-  List<Widget> _recordings(Widget? player) {
+  List<Widget> _recordings() {
+    final yt = _yt;
     return [
-      if (player != null)
+      if (yt != null)
         Container(
           decoration: BoxDecoration(color: const Color(0xFF14172A), borderRadius: BorderRadius.circular(12)),
           clipBehavior: Clip.antiAlias,
@@ -175,11 +197,23 @@ class _CoursePageState extends State<CoursePage> {
                 ),
               ]),
             ),
-            player,
-            _controls(),
+            AspectRatio(aspectRatio: 16 / 9, child: WebViewWidget(key: _playerKey, controller: yt.web)),
+            ValueListenableBuilder<String?>(
+              valueListenable: yt.error,
+              builder: (c, e, _) => e == null
+                  ? const SizedBox.shrink()
+                  : Padding(
+                      padding: const EdgeInsets.all(8),
+                      child: Text(
+                        'YouTube could not play this video here (code $e). The owner may have turned off playing it outside YouTube. Tap "Watch on YouTube".',
+                        style: const TextStyle(color: Color(0xFFFFC9C0), fontSize: 13),
+                      ),
+                    ),
+            ),
+            _controls(yt),
           ]),
         ),
-      if (player != null) const SizedBox(height: 10),
+      if (yt != null) const SizedBox(height: 10),
       FutureBuilder<Map<String, dynamic>>(
         future: _recs,
         builder: (c, s) {
@@ -213,6 +247,7 @@ class _CoursePageState extends State<CoursePage> {
                           if (!await confirm(context, 'Delete this recording?')) return;
                           try {
                             await Api.deleteRecording(r['id'] as int);
+                            if (_playingId == r['id']) stopPlayer();
                             setState(() => _recs = Api.recordings(cid));
                           } catch (e) {
                             if (mounted) toast(context, '$e');
@@ -229,26 +264,22 @@ class _CoursePageState extends State<CoursePage> {
   }
 
   // Our own buttons, placed below the video (YouTube does not allow anything on top of it).
-  Widget _controls() {
-    final p = _player!;
+  Widget _controls(YtController yt) {
     Widget b(String label, VoidCallback f) => TextButton(
-          style: TextButton.styleFrom(foregroundColor: Colors.white, minimumSize: const Size(44, 40), padding: const EdgeInsets.symmetric(horizontal: 8)),
+          style: TextButton.styleFrom(foregroundColor: Colors.white, minimumSize: const Size(40, 40), padding: const EdgeInsets.symmetric(horizontal: 6)),
           onPressed: f,
           child: Text(label, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13)),
         );
-    Future<void> jump(double delta) async {
-      final now = await p.currentTime;
-      await p.seekTo(seconds: (now + delta).clamp(0, 100000).toDouble(), allowSeekAhead: true);
-    }
-
-    return Row(mainAxisAlignment: MainAxisAlignment.spaceEvenly, children: [
-      b('−10s', () => jump(-10)),
-      b('Play', () => p.playVideo()),
-      b('Pause', () => p.pauseVideo()),
-      b('+10s', () => jump(10)),
-      b('0.75x', () => p.setPlaybackRate(0.75)),
-      b('1x', () => p.setPlaybackRate(1.0)),
-      b('1.5x', () => p.setPlaybackRate(1.5)),
+    return Wrap(alignment: WrapAlignment.center, children: [
+      b('−10s', () => yt.seekBy(-10)),
+      b('Play', yt.play),
+      b('Pause', yt.pause),
+      b('+10s', () => yt.seekBy(10)),
+      b('0.75x', () => yt.rate(0.75)),
+      b('1x', () => yt.rate(1.0)),
+      b('1.5x', () => yt.rate(1.5)),
+      b('2x', () => yt.rate(2.0)),
+      b('Full screen', () => setFullscreen(true)),
     ]);
   }
 
@@ -302,15 +333,37 @@ class _CoursePageState extends State<CoursePage> {
     ];
   }
 
+  Widget _fullView() {
+    final yt = _yt!;
+    return Scaffold(
+      backgroundColor: Colors.black,
+      body: Stack(children: [
+        Positioned.fill(child: WebViewWidget(key: _playerKey, controller: yt.web)),
+        Positioned(
+          top: 8,
+          right: 8,
+          child: SafeArea(
+            child: Row(children: [
+              TextButton(style: TextButton.styleFrom(backgroundColor: Colors.black54, foregroundColor: Colors.white), onPressed: () => yt.seekBy(-10), child: const Text('−10s')),
+              const SizedBox(width: 6),
+              TextButton(style: TextButton.styleFrom(backgroundColor: Colors.black54, foregroundColor: Colors.white), onPressed: () => yt.seekBy(10), child: const Text('+10s')),
+              const SizedBox(width: 6),
+              TextButton(style: TextButton.styleFrom(backgroundColor: Colors.black54, foregroundColor: Colors.white), onPressed: () => setFullscreen(false), child: const Text('Exit full screen')),
+            ]),
+          ),
+        ),
+      ]),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
-    final controller = _player;
-    if (controller == null) return Tr(() => _body(null));
-    // The scaffold lets the video go full screen and turn sideways.
-    return YoutubePlayerScaffold(
-      controller: controller,
-      aspectRatio: 16 / 9,
-      builder: (context, player) => Tr(() => _body(player)),
+    return PopScope(
+      canPop: !fullscreen,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop && fullscreen) setFullscreen(false);
+      },
+      child: Tr(() => (fullscreen && _yt != null) ? _fullView() : _body()),
     );
   }
 }
@@ -326,6 +379,7 @@ class DocViewer extends StatefulWidget {
 
 class _DocViewerState extends State<DocViewer> {
   late final WebViewController _c;
+  bool landscape = false;
 
   static String viewerUrl(String u) {
     final f = RegExp(r'drive\.google\.com/file/d/([^/?]+)').firstMatch(u);
@@ -340,7 +394,21 @@ class _DocViewerState extends State<DocViewer> {
     super.initState();
     _c = WebViewController()
       ..setJavaScriptMode(JavaScriptMode.unrestricted)
+      ..enableZoom(true)
       ..loadRequest(Uri.parse(viewerUrl(widget.url)));
+  }
+
+  @override
+  void dispose() {
+    SystemChrome.setPreferredOrientations(DeviceOrientation.values);
+    super.dispose();
+  }
+
+  void rotate() {
+    landscape = !landscape;
+    SystemChrome.setPreferredOrientations(
+        landscape ? [DeviceOrientation.landscapeLeft, DeviceOrientation.landscapeRight] : [DeviceOrientation.portraitUp]);
+    setState(() {});
   }
 
   @override
@@ -349,7 +417,9 @@ class _DocViewerState extends State<DocViewer> {
       appBar: AppBar(
         title: Text(widget.title, style: const TextStyle(fontSize: 16)),
         actions: [
-          TextButton(onPressed: () => launchUrl(Uri.parse(widget.url), mode: LaunchMode.externalApplication), child: const Text('Open outside')),
+          IconButton(tooltip: 'Rotate', icon: const Icon(Icons.screen_rotation), onPressed: rotate),
+          IconButton(tooltip: 'Reload', icon: const Icon(Icons.refresh), onPressed: () => _c.reload()),
+          IconButton(tooltip: 'Open outside the app', icon: const Icon(Icons.open_in_new), onPressed: () => launchUrl(Uri.parse(widget.url), mode: LaunchMode.externalApplication)),
         ],
       ),
       body: WebViewWidget(controller: _c),

@@ -7,6 +7,7 @@ import 'package:google_sign_in/google_sign_in.dart';
 import 'api.dart';
 import 'i18n.dart';
 import 'push.dart';
+import 'settings.dart';
 import 'shell.dart';
 import 'welcome.dart';
 
@@ -28,6 +29,7 @@ List<Map<String, dynamic>> get managedPrograms =>
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  await loadSettings();
   await Firebase.initializeApp(
     options: const FirebaseOptions(
       apiKey: 'AIzaSyB6iBVBmsBBORW4yx45SUWHnvx-f72Pum8',
@@ -56,9 +58,12 @@ class DmpApp extends StatelessWidget {
         // Slightly smaller text everywhere, whatever the phone's font setting.
         final mq = MediaQuery.of(context);
         final s = mq.textScaler.scale(10) / 10;
-        return MediaQuery(
-          data: mq.copyWith(textScaler: TextScaler.linear((s * 0.9).clamp(0.75, 1.0).toDouble())),
-          child: child!,
+        return ValueListenableBuilder<int>(
+          valueListenable: fontStep,
+          builder: (context, step, _) => MediaQuery(
+            data: mq.copyWith(textScaler: TextScaler.linear((s * 0.9).clamp(0.75, 1.0).toDouble() * fontFactors[step])),
+            child: child!,
+          ),
         );
       },
       theme: base.copyWith(

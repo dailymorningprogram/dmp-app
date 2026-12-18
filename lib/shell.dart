@@ -6,6 +6,7 @@ import 'i18n.dart';
 import 'main.dart';
 import 'profile.dart';
 import 'programs.dart';
+import 'settings.dart';
 import 'ui.dart';
 
 export 'profile.dart';
@@ -123,7 +124,7 @@ class _HomeTabState extends State<HomeTab> {
     if (selected >= programs.length) selected = 0;
     final name = _firstName(widget.user);
     return ListView(padding: const EdgeInsets.fromLTRB(20, 16, 20, 20), children: [
-      TabHeader('${t('Hare Krishna')}${name.isEmpty ? '' : ', $name'}', size: 21),
+      TabHeader('${t('Hare Krishna')}${name.isEmpty ? '' : ', $name'}', size: 21, subtitle: t(greeting())),
       const SizedBox(height: 12),
       if (_sessions != null) _SessionsCard(future: _sessions!),
       if (programs.isEmpty)
@@ -174,7 +175,7 @@ class _TodayBlock extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (items.isEmpty) return card(child: Text(t('Nothing scheduled today.'), style: const TextStyle(color: muted, fontSize: 15)));
-    final now = DateTime.now();
+    final now = nowIn(330); // class times are in India time
     final nowMin = now.hour * 60 + now.minute;
     // Index of the segment happening now, and the next one.
     var current = -1;

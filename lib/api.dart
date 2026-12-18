@@ -84,6 +84,11 @@ class Api {
   static Future<Map<String, dynamic>> preachers() => _call('GET', '/api/preachers');
   static Future<Map<String, dynamic>> addPreacher(String email, String name) => _call('POST', '/api/preachers', body: {'email': email, 'name': name});
   static Future<Map<String, dynamic>> removePreacher(String email) => _call('DELETE', '/api/preachers/${Uri.encodeComponent(email)}');
+  static Future<Map<String, dynamic>> sendFeedback(Map<String, dynamic> b) => _call('POST', '/api/feedback', body: b);
+  static Future<Map<String, dynamic>> myFeedback() => _call('GET', '/api/feedback/mine');
+  static Future<Map<String, dynamic>> feedbackInbox() => _call('GET', '/api/feedback/inbox');
+  static Future<Map<String, dynamic>> feedbackThread(int id) => _call('GET', '/api/feedback/$id');
+  static Future<Map<String, dynamic>> replyFeedback(int id, String body) => _call('POST', '/api/feedback/$id/reply', body: {'body': body});
   static Future<Map<String, dynamic>> deleteAccount() => _call('DELETE', '/api/me');
 }
 

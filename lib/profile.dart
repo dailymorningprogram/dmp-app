@@ -9,6 +9,7 @@ import 'i18n.dart';
 import 'invite.dart';
 import 'main.dart';
 import 'manage.dart';
+import 'settings_screen.dart';
 import 'ui.dart';
 
 const occupations = ['Student', 'Employed', 'Self employed', 'Homemaker', 'Retired', 'Other'];
@@ -289,6 +290,15 @@ class _ProfileScreenState extends State<ProfileScreen> {
       ),
       const SizedBox(height: 12),
       if (!widget.first) ...[
+        Align(
+          alignment: Alignment.centerRight,
+          child: OutlinedButton.icon(
+            onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const SettingsScreen())),
+            icon: const Icon(Icons.settings_outlined, size: 20),
+            label: const Text('Settings'),
+          ),
+        ),
+        const SizedBox(height: 10),
         SizedBox(
           height: 48,
           child: FilledButton.icon(

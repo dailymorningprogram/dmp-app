@@ -45,6 +45,21 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
           back: t('Home'),
           title: t('Notifications'),
           children: [
+            Align(
+              alignment: Alignment.centerRight,
+              child: TextButton(
+                onPressed: () async {
+                  final r = await _future;
+                  final unread = (r['notifications'] as List).cast<Map<String, dynamic>>().where((n) => n['is_read'] != true);
+                  for (final n in unread) {
+                    _seen.add(n['id'] as int);
+                    Api.markRead(n['id'] as int).catchError((_) => <String, dynamic>{});
+                  }
+                  if (mounted) setState(() {});
+                },
+                child: const Text('Mark all as read'),
+              ),
+            ),
             if (canSendNotifications)
               Padding(
                 padding: const EdgeInsets.only(bottom: 12),
@@ -200,9 +215,16 @@ class SentScreen extends StatelessWidget {
                         Text('${n['program'] ?? t('Everyone')} · ${_when(n['created_at'].toString())}', style: const TextStyle(color: muted, fontSize: 12)),
                         const SizedBox(height: 6),
                         Row(children: [
-                          const Icon(Icons.done_all, size: 18, color: Color(0xFF1E6B45)),
+                          Icon(Icons.done_all, size: 20, color: (n['read_count'] as int) > 0 ? const Color(0xFF1E8E4E) : const Color(0xFF8A8FA3)),
                           const SizedBox(width: 6),
-                          Text('Delivered to ${n['recipients']} · ${t('Read')} ${n['read_count']}', style: const TextStyle(fontSize: 13)),
+                          Expanded(
+                            child: Text(
+                              (n['read_count'] as int) > 0
+                                  ? 'Read by ${n['read_count']} of ${n['recipients']}'
+                                  : 'Delivered to ${n['recipients']} · not read yet',
+                              style: const TextStyle(fontSize: 13),
+                            ),
+                          ),
                         ]),
                       ]),
                     ),
