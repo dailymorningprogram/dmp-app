@@ -6,6 +6,7 @@ import 'i18n.dart';
 import 'main.dart';
 import 'profile.dart';
 import 'programs.dart';
+import 'progress.dart';
 import 'settings.dart';
 import 'ui.dart';
 
@@ -38,8 +39,8 @@ class _ShellState extends State<Shell> {
         : <Widget>[
             Tr(() => HomeTab(user: user, programs: approved, goPrograms: () => setState(() => index = 1), onChanged: widget.reload, profileComplete: widget.profileComplete)),
             Tr(() => ProgramsTab(onChanged: widget.reload, profileComplete: widget.profileComplete)),
-            Tr(() => ComingSoon('Sadhana', 'Your streak, minutes and weekly chart will appear here once joining Zoom inside the app is added.')),
-            Tr(() => ComingSoon('Leaderboard', 'Weekly rankings will appear here once attendance is added.')),
+            Tr(() => SadhanaTab()),
+            Tr(() => LeaderboardTab()),
             Tr(profile),
           ];
     if (index >= pages.length) index = 0;

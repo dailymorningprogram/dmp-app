@@ -63,17 +63,42 @@ class _SettingsScreenState extends State<SettingsScreen> {
             _title('Text size'),
             ValueListenableBuilder<int>(
               valueListenable: fontStep,
-              builder: (c, step, _) => Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Wrap(spacing: 6, runSpacing: 6, children: [
-                  for (var i = 0; i < fontNames.length; i++)
-                    _chip(fontNames[i], i == step, () {
-                      fontStep.value = i;
-                      saveSetting('font', i);
-                    }),
-                ]),
-                const SizedBox(height: 8),
-                const Text('Hare Krishna! This is how the text will look.', style: TextStyle(fontSize: 15)),
-              ]),
+              builder: (c, step, _) {
+                void set(int v) {
+                  final n = v.clamp(0, fontNames.length - 1).toInt();
+                  fontStep.value = n;
+                  saveSetting('font', n);
+                }
+
+                return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Row(children: [
+                    IconButton(
+                      tooltip: 'Smaller text',
+                      style: IconButton.styleFrom(backgroundColor: surface, side: BorderSide(color: border)),
+                      onPressed: step > 0 ? () => set(step - 1) : null,
+                      icon: const Icon(Icons.remove, size: 20),
+                    ),
+                    Expanded(
+                      child: Slider(
+                        min: 0,
+                        max: (fontNames.length - 1).toDouble(),
+                        divisions: fontNames.length - 1,
+                        value: step.toDouble(),
+                        label: fontNames[step],
+                        activeColor: titleInk,
+                        onChanged: (v) => set(v.round()),
+                      ),
+                    ),
+                    IconButton(
+                      tooltip: 'Larger text',
+                      style: IconButton.styleFrom(backgroundColor: surface, side: BorderSide(color: border)),
+                      onPressed: step < fontNames.length - 1 ? () => set(step + 1) : null,
+                      icon: const Icon(Icons.add, size: 20),
+                    ),
+                  ]),
+                  Text('${fontNames[step]} · Hare Krishna! This is how the text will look.', style: const TextStyle(fontSize: 15)),
+                ]);
+              },
             ),
           ]),
         ),

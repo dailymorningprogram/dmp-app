@@ -354,16 +354,16 @@ class _SampleDataScreenState extends State<SampleDataScreen> {
       title: 'Sample data',
       children: [
         Text(
-            'Adds 40 made-up learners to every program so you can see names, participant lists and (later) the leaderboard filled in. Real learners are never touched. "Remove" deletes only the made-up ones.',
+            'Adds 40 made-up learners to every program, a sample schedule for the past week and the next week, and 30 days of sample attendance, so the Sadhana and Leaderboard tabs have something to show. Your real learners and your own schedules are never touched. "Remove" deletes only the made-up data.',
             style: TextStyle(color: muted, fontSize: 14, height: 1.4)),
         const SizedBox(height: 14),
         FilledButton(
-          onPressed: busy ? null : () => run(Api.addSampleData, (r) => 'Added ${r['added']} sample learners.'),
-          child: const Text('Add sample learners'),
+          onPressed: busy ? null : () => run(Api.addSampleData, (r) => 'Done. ${r['total']} sample learners, ${r['plan_days']} schedule days and ${r['attendance']} attendance records are in place. Pull down on Sadhana or Leaderboard to refresh.'),
+          child: const Text('Add sample data'),
         ),
         const SizedBox(height: 10),
         OutlinedButton(
-          onPressed: busy ? null : () => run(Api.removeSampleData, (r) => 'Removed ${r['removed']} sample learners.'),
+          onPressed: busy ? null : () => run(Api.removeSampleData, (r) => 'Removed ${r['removed']} sample learners with their attendance and sample schedules.'),
           child: const Text('Remove all sample data'),
         ),
         const SizedBox(height: 14),

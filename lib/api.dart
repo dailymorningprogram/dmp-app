@@ -69,6 +69,8 @@ class Api {
       _call('PUT', '/api/programs/$id/template', body: {'items': items});
   static Future<Map<String, dynamic>> copySchedule(int id, String start, String end, List<Map<String, dynamic>> items) =>
       _call('POST', '/api/programs/$id/schedule-copy', body: {'start': start, 'end': end, 'items': items});
+  static Future<Map<String, dynamic>> leaderboard(int pid, String period) => _call('GET', '/api/leaderboard?program_id=$pid&period=$period');
+  static Future<Map<String, dynamic>> sadhana(int? pid) => _call('GET', pid == null ? '/api/sadhana' : '/api/sadhana?program_id=$pid');
   static Future<Map<String, dynamic>> addSampleData() => _call('POST', '/api/admin/sample-data');
   static Future<Map<String, dynamic>> removeSampleData() => _call('DELETE', '/api/admin/sample-data');
 

@@ -58,6 +58,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
   late bool shareDates = (u['share_dates'] ?? 1) == 1;
   late bool allowWishes = (u['allow_wishes'] ?? 1) == 1;
 
+  late final Future<Map<String, dynamic>> _progress = widget.first ? Future.value(<String, dynamic>{}) : Api.sadhana(null).catchError((_) => <String, dynamic>{});
   String? photoData; // new photo picked this session (base64)
   bool parentOk = false;
   bool busy = false;
@@ -351,13 +352,21 @@ class _ProfileScreenState extends State<ProfileScreen> {
               Text(t('My progress'), style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 14)),
             ]),
             const SizedBox(height: 4),
-            Wrap(spacing: 18, runSpacing: 2, children: [
-              for (final x in const [['0', 'day streak'], ['0', 'points'], ['0', 'badges']])
-                Text.rich(TextSpan(children: [
-                  TextSpan(text: '${x[0]} ', style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 16)),
-                  TextSpan(text: t(x[1]), style: TextStyle(color: muted, fontSize: 13)),
-                ])),
-            ]),
+            FutureBuilder<Map<String, dynamic>>(
+              future: _progress,
+              builder: (c, snap) {
+                final d = snap.data ?? <String, dynamic>{};
+                final earned = ((d['badges'] as List?) ?? []).where((b) => b['earned'] == true).length;
+                final stats = [['${d['streak'] ?? 0}', 'day streak'], ['${d['points'] ?? 0}', 'points'], ['$earned', 'badges']];
+                return Wrap(spacing: 18, runSpacing: 2, children: [
+                  for (final x in stats)
+                    Text.rich(TextSpan(children: [
+                      TextSpan(text: '${x[0]} ', style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 16)),
+                      TextSpan(text: t(x[1]), style: TextStyle(color: muted, fontSize: 13)),
+                    ])),
+                ]);
+              },
+            ),
             Text(t('Points, badges and standing grow as you attend classes.'), style: TextStyle(color: muted, fontSize: 12)),
           ]),
         ),

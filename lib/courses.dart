@@ -326,6 +326,24 @@ class _CoursePageState extends State<CoursePage> {
           IconButton(tooltip: 'Watch on YouTube', onPressed: () => launchUrl(Uri.parse(_nowUrl), mode: LaunchMode.externalApplication), icon: const Icon(Icons.open_in_new)),
           IconButton(tooltip: 'Full screen', onPressed: () => setFullscreen(true), icon: const Icon(Icons.fullscreen)),
         ]),
+        ValueListenableBuilder<double>(
+          valueListenable: yt.volume,
+          builder: (c, v, _) => Row(children: [
+            IconButton(
+              tooltip: v == 0 ? 'Unmute' : 'Mute',
+              onPressed: () => yt.setVolume(v == 0 ? 100 : 0),
+              icon: Icon(v == 0 ? Icons.volume_off : v < 50 ? Icons.volume_down : Icons.volume_up),
+            ),
+            Expanded(
+              child: Slider(
+                value: v.clamp(0.0, 100.0).toDouble(),
+                max: 100,
+                activeColor: titleInk,
+                onChanged: yt.setVolume,
+              ),
+            ),
+          ]),
+        ),
       ]),
     );
   }

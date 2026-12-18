@@ -30,11 +30,11 @@ class ThemeChoice {
 }
 
 const themeChoices = <ThemeChoice>[
-  ThemeChoice('Saffron', Color(0xFF1F2A5C), Color(0xFFF2B23A)),
-  ThemeChoice('Forest', Color(0xFF1E5B3A), Color(0xFFE0A526)),
-  ThemeChoice('Maroon', Color(0xFF7A1F2B), Color(0xFFF0B84A)),
-  ThemeChoice('Ocean', Color(0xFF0E5870), Color(0xFFF28C4B)),
-  ThemeChoice('Plum', Color(0xFF4F2A6E), Color(0xFFF0C14B)),
+  ThemeChoice('Royal Blue', Color(0xFF1F4FD6), Color(0xFFFFC53D)),
+  ThemeChoice('Emerald', Color(0xFF0B8F4D), Color(0xFFFFA726)),
+  ThemeChoice('Crimson', Color(0xFFD62850), Color(0xFFFFD54F)),
+  ThemeChoice('Sunrise', Color(0xFFE8590C), Color(0xFF26C6B0)),
+  ThemeChoice('Violet', Color(0xFF7C3AED), Color(0xFFF9D423)),
 ];
 const modeNames = ['Light', 'Dark', 'Warm'];
 
@@ -138,9 +138,9 @@ String greeting() {
 }
 
 const _dayNames = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
-const _monthNames = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+const _monthNames = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
-// e.g. "Friday, 18 December 2026" in the person's chosen time zone.
+// e.g. "Friday, 18 Dec 2026" in the person's chosen time zone.
 String todayLabel() {
   final n = nowIn(tzMinutes.value);
   return '${_dayNames[n.weekday - 1]}, ${n.day} ${_monthNames[n.month - 1]} ${n.year}';
