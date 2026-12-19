@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import 'api.dart';
 import 'courses.dart';
@@ -6,6 +7,7 @@ import 'i18n.dart';
 import 'invite.dart';
 import 'main.dart';
 import 'manage.dart';
+import 'person_progress.dart';
 import 'ui.dart';
 
 // ---------- Programs tab ----------
@@ -58,15 +60,15 @@ class _ProgramsTabState extends State<ProgramsTab> {
                 margin: EdgeInsets.only(bottom: 10),
                 padding: EdgeInsets.all(16),
                 width: double.infinity,
-                decoration: BoxDecoration(color: navy, borderRadius: BorderRadius.circular(16)),
+                decoration: BoxDecoration(color: marigold, borderRadius: BorderRadius.circular(16)),
                 child: Row(children: [
                   Expanded(
                     child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                      Text(p['name'].toString(), style: TextStyle(color: Colors.white, fontSize: 17, fontWeight: FontWeight.w700)),
-                      Text(t('Open'), style: TextStyle(color: Color(0xFFD9DCEC))),
+                      Text(p['name'].toString(), style: TextStyle(color: Color(0xFF1B1D29), fontSize: 17, fontWeight: FontWeight.w700)),
+                      Text(t('Open'), style: TextStyle(color: Color(0xFF3D3A2E))),
                     ]),
                   ),
-                  Icon(Icons.chevron_right, color: Colors.white),
+                  Icon(Icons.chevron_right, color: Color(0xFF1B1D29)),
                 ]),
               ),
             ),
@@ -134,6 +136,8 @@ class _ProgramPageState extends State<ProgramPage> {
   late Future<Map<String, dynamic>> _schedule = _loadSchedule();
   late Future<Map<String, dynamic>> _courses = Api.courses(widget.id);
   late Future<Map<String, dynamic>> _people = Api.participants(widget.id);
+  final Set<int> _openIds = {};
+  bool _onlyMine = true;
 
   Future<Map<String, dynamic>> _loadSchedule() {
     final from = picked ?? DateTime.now();
@@ -345,6 +349,89 @@ class _ProgramPageState extends State<ProgramPage> {
 
   String _roleName(String r) => t(r == 'manager' ? 'Program Manager' : r == 'caretaker' ? 'Caretaker' : 'Learner');
 
+  Widget _personPanel(Map<String, dynamic> p, List<Map<String, dynamic>>? caretakers) {
+    final phone = '${p['country_code'] ?? ''}${p['mobile'] ?? ''}';
+    final place = [p['city'], p['state'], p['country']].where((e) => (e ?? '').toString().isNotEmpty).join(', ');
+    final name = ((p['initiated_name'] ?? '').toString().isNotEmpty ? p['initiated_name'] : p['legal_name']).toString();
+    Widget line(IconData i, String text) => Padding(
+          padding: EdgeInsets.symmetric(vertical: 2),
+          child: Row(children: [Icon(i, size: 16, color: muted), SizedBox(width: 8), Expanded(child: Text(text, style: TextStyle(fontSize: 14)))]),
+        );
+    return Container(
+      width: double.infinity,
+      margin: EdgeInsets.only(bottom: 8, left: 44),
+      padding: EdgeInsets.all(12),
+      decoration: BoxDecoration(color: cream, borderRadius: BorderRadius.circular(12)),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        if (phone.isNotEmpty) line(Icons.phone_outlined, '+$phone'),
+        if (place.isNotEmpty) line(Icons.location_on_outlined, place),
+        if ((p['occupation'] ?? '').toString().isNotEmpty) line(Icons.work_outline, p['occupation'].toString()),
+        if (p['joined'] != null) line(Icons.event_available_outlined, '${t('Joined')} ${p['joined'].toString().substring(0, 10)}'),
+        if (caretakers != null && p['role'] == 'devotee')
+          Padding(
+            padding: const EdgeInsets.only(top: 8),
+            child: DropdownButtonFormField<int>(
+              value: caretakers.any((c) => c['id'] == p['caretaker_id']) ? p['caretaker_id'] as int : null,
+              isExpanded: true,
+              decoration: InputDecoration(labelText: t('Caretaker'), isDense: true),
+              items: [
+                for (final c in caretakers)
+                  DropdownMenuItem<int>(value: c['id'] as int, child: Text(((c['initiated_name'] ?? '').toString().isNotEmpty ? c['initiated_name'] : c['legal_name']).toString(), overflow: TextOverflow.ellipsis)),
+              ],
+              hint: Text(caretakers.isEmpty ? t('Make someone a Caretaker first') : t('Not assigned')),
+              onChanged: (v) async {
+                try {
+                  await Api.setCaretaker(widget.id, p['id'] as int, v);
+                  if (mounted) setState(() => _people = Api.participants(widget.id));
+                } catch (e) {
+                  if (mounted) toast(context, '$e');
+                }
+              },
+            ),
+          ),
+        if (caretakers != null && p['role'] == 'devotee' && p['caretaker_id'] != null)
+          Align(
+            alignment: Alignment.centerLeft,
+            child: TextButton(
+              style: TextButton.styleFrom(padding: EdgeInsets.zero, minimumSize: const Size(0, 32)),
+              onPressed: () async {
+                try {
+                  await Api.setCaretaker(widget.id, p['id'] as int, null);
+                  if (mounted) setState(() => _people = Api.participants(widget.id));
+                } catch (e) {
+                  if (mounted) toast(context, '$e');
+                }
+              },
+              child: Text(t('Remove caretaker')),
+            ),
+          ),
+        SizedBox(height: 8),
+        Wrap(spacing: 8, runSpacing: 6, children: [
+          if (phone.isNotEmpty)
+            FilledButton.icon(
+              style: FilledButton.styleFrom(minimumSize: Size(0, 38), padding: EdgeInsets.symmetric(horizontal: 12)),
+              onPressed: () => launchUrl(Uri.parse('tel:+$phone')),
+              icon: Icon(Icons.call, size: 16),
+              label: Text(t('Call')),
+            ),
+          if (phone.isNotEmpty)
+            OutlinedButton.icon(
+              style: OutlinedButton.styleFrom(minimumSize: Size(0, 38), padding: EdgeInsets.symmetric(horizontal: 12)),
+              onPressed: () => launchUrl(Uri.parse('https://wa.me/$phone'), mode: LaunchMode.externalApplication),
+              icon: Icon(Icons.chat_bubble_outline, size: 16),
+              label: Text('WhatsApp'),
+            ),
+          OutlinedButton.icon(
+            style: OutlinedButton.styleFrom(minimumSize: Size(0, 38), padding: EdgeInsets.symmetric(horizontal: 12)),
+            onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => PersonProgressScreen(programId: widget.id, userId: p['id'] as int, name: name))),
+            icon: Icon(Icons.insights, size: 16),
+            label: Text(t('View progress')),
+          ),
+        ]),
+      ]),
+    );
+  }
+
   Widget _peopleTab() {
     return FutureBuilder<Map<String, dynamic>>(
       future: _people,
@@ -352,11 +439,48 @@ class _ProgramPageState extends State<ProgramPage> {
         if (s.connectionState != ConnectionState.done) return LinearProgressIndicator();
         if (s.hasError) return Text('${s.error}');
         final list = (s.data!['participants'] as List).cast<Map<String, dynamic>>();
+        final details = s.data!['details'] == true;
+        final myRole = (s.data!['my_role'] ?? '').toString();
+        final isCaretaker = myRole == 'caretaker';
+        final careList = list.where((x) => x['role'] == 'caretaker').toList();
+        final shown = (isCaretaker && _onlyMine) ? list.where((x) => x['mine'] == true).toList() : list;
         return card(
           padding: EdgeInsets.symmetric(horizontal: 18, vertical: 6),
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            for (final p in list)
-              Container(
+            if (isStaff)
+              Align(
+                alignment: Alignment.centerLeft,
+                child: TextButton.icon(
+                  onPressed: () async {
+                    final email = await askText(context, t('Add Program Manager'), t('Email (they must have signed in once)'));
+                    if (email == null || email.isEmpty) return;
+                    try {
+                      await Api.addManager(widget.id, email);
+                      if (mounted) {
+                        toast(context, t('Added as Program Manager'));
+                        setState(() => _people = Api.participants(widget.id));
+                      }
+                    } catch (e) {
+                      if (mounted) toast(context, '$e');
+                    }
+                  },
+                  icon: const Icon(Icons.person_add_alt_1_outlined, size: 18),
+                  label: Text(t('Add Program Manager by email')),
+                ),
+              ),
+            if (isCaretaker)
+              Padding(
+                padding: const EdgeInsets.only(top: 6, bottom: 4),
+                child: Wrap(spacing: 8, children: [
+                  ChoiceChip(label: Text(t('My learners')), selected: _onlyMine, onSelected: (_) => setState(() => _onlyMine = true)),
+                  ChoiceChip(label: Text(t('Everyone')), selected: !_onlyMine, onSelected: (_) => setState(() => _onlyMine = false)),
+                ]),
+              ),
+            if (isCaretaker && _onlyMine && shown.isEmpty) Padding(padding: const EdgeInsets.symmetric(vertical: 10), child: Text(t('No learners have been assigned to you yet.'), style: TextStyle(color: muted))),
+            for (final p in shown) ...[
+              InkWell(
+                onTap: p['can_see'] == true ? () => setState(() => _openIds.contains(p['id'] as int) ? _openIds.remove(p['id'] as int) : _openIds.add(p['id'] as int)) : null,
+                child: Container(
                 constraints: BoxConstraints(minHeight: 44),
                 child: Row(children: [
                   Avatar(
@@ -368,6 +492,7 @@ class _ProgramPageState extends State<ProgramPage> {
                   Expanded(
                     child: Text(((p['initiated_name'] ?? '').toString().isNotEmpty ? p['initiated_name'] : p['legal_name']).toString(), style: TextStyle(fontSize: 15)),
                   ),
+                  if (p['mine'] == true) Padding(padding: const EdgeInsets.only(right: 6), child: Icon(Icons.star, size: 16, color: marigold)),
                   if (p['role'] != 'devotee') Text(_roleName(p['role'].toString()), style: TextStyle(color: muted, fontSize: 13)),
                   if (widget.canManage)
                     PopupMenuButton<String>(
@@ -403,10 +528,13 @@ class _ProgramPageState extends State<ProgramPage> {
                         PopupMenuItem(value: 'remove', child: Text(t('Remove from program'))),
                       ],
                     ),
+                  if (p['can_see'] == true) Icon(_openIds.contains(p['id'] as int) ? Icons.expand_less : Icons.expand_more, size: 20, color: muted),
                 ]),
-              ),
+              )),
+              if (p['can_see'] == true && _openIds.contains(p['id'] as int)) _personPanel(p, details ? careList : null),
+            ],
             SizedBox(height: 6),
-            Text('Names only. Phone numbers stay hidden.', style: TextStyle(color: muted, fontSize: 13)),
+            if (!details && !isCaretaker) Text('Names only. Phone numbers stay hidden.', style: TextStyle(color: muted, fontSize: 13)),
           ]),
         );
       },

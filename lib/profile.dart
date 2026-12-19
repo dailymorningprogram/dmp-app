@@ -10,7 +10,6 @@ import 'countries.dart';
 import 'i18n.dart';
 import 'main.dart';
 import 'manage.dart';
-import 'settings_screen.dart';
 import 'ui.dart';
 
 const occupations = ['Student', 'Employed', 'Self employed', 'Homemaker', 'Retired', 'Other'];
@@ -338,11 +337,6 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 ]),
               ]),
             ),
-            const SizedBox(width: 8),
-            RoundBtn(
-              onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const SettingsScreen())),
-              child: Icon(Icons.settings_outlined, size: 22, color: ink),
-            ),
           ]),
         ),
         const SizedBox(height: 10),
@@ -411,6 +405,11 @@ class _ProfileScreenState extends State<ProfileScreen> {
               OutlinedButton(
                 onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const AdminsScreen())),
                 child: Text(t('Admins')),
+              ),
+            if (isStaff)
+              OutlinedButton(
+                onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const NewProgramScreen())),
+                child: Text(t('New program')),
               ),
           ]),
         ],

@@ -8,6 +8,7 @@ import 'package:url_launcher/url_launcher.dart';
 import 'admin_tools.dart';
 import 'api.dart';
 import 'i18n.dart';
+import 'invite.dart';
 import 'main.dart';
 import 'programs.dart';
 import 'settings.dart';
@@ -100,7 +101,7 @@ class _HomeTabState extends State<HomeTab> {
   final Map<int, Future<Map<String, dynamic>>> _cache = {};
   late Future<_HomeData> _data = _load();
   late Future<Map<String, dynamic>> _ann = Api.announcements();
-  late Future<Map<String, dynamic>>? _staffCel = (isStaff || managedPrograms.isNotEmpty) ? Api.staffCelebrations() : null;
+  late Future<Map<String, dynamic>> _cel = Api.homeCelebrations();
   late final Future<Map<String, dynamic>>? _sessions = isPreacher ? Api.mySessions() : null;
   Timer? _tick;
 
@@ -143,7 +144,7 @@ class _HomeTabState extends State<HomeTab> {
       _cache.clear();
       _data = _load();
       _ann = Api.announcements();
-      _staffCel = (isStaff || managedPrograms.isNotEmpty) ? Api.staffCelebrations() : null;
+      _cel = Api.homeCelebrations();
     });
   }
 
@@ -178,15 +179,22 @@ class _HomeTabState extends State<HomeTab> {
           LangButton(),
           const SizedBox(width: 8),
           BellButton(),
+          const SizedBox(width: 8),
+          const SettingsButton(),
         ]),
-        if (name.isNotEmpty)
-          FittedBox(
-            fit: BoxFit.scaleDown,
-            alignment: Alignment.centerLeft,
-            child: Text(name, maxLines: 1, style: heading(28)),
-          ),
-        Text('${t(greeting())} · ${todayLabel()}', style: TextStyle(fontSize: 14, color: muted)),
-        const SizedBox(height: 12),
+        Transform.translate(
+          offset: const Offset(0, -8),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            if (name.isNotEmpty)
+              FittedBox(
+                fit: BoxFit.scaleDown,
+                alignment: Alignment.centerLeft,
+                child: Text(name, maxLines: 1, style: heading(20)),
+              ),
+            Text('${t(greeting())} · ${todayLabel()}', style: TextStyle(fontSize: 14, color: muted)),
+          ]),
+        ),
+        const SizedBox(height: 4),
         OwnCelebration(user: widget.user),
         AnnouncementBox(future: _ann),
         const SizedBox(height: 12),
@@ -209,21 +217,26 @@ class _HomeTabState extends State<HomeTab> {
               final r = rank(a).compareTo(rank(b));
               return r != 0 ? r : (a['id'] as int).compareTo(b['id'] as int);
             });
-            return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(t('Programs'), style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 16)),
-              const SizedBox(height: 8),
-              for (final p in list)
-                ProgramCard(
+            Widget cardFor(Map<String, dynamic> p) => ProgramCard(
                   key: ValueKey('pc${p['id']}'),
                   p: p,
                   items: d.sched[p['id'] as int],
                   startOpen: rank(p) == 0,
                   profileComplete: widget.profileComplete,
+                  cel: _cel,
                   onChanged: () {
                     widget.onChanged();
                     refresh();
                   },
-                ),
+                );
+            final open = list.where((p) => p['visibility'] != 'private').toList();
+            final invited = list.where((p) => p['visibility'] == 'private').toList();
+            Widget head(String s) => Padding(padding: const EdgeInsets.only(top: 4, bottom: 8), child: Text(t(s), style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 16)));
+            return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              if (open.isNotEmpty) head('Programs open for all'),
+              for (final p in open) cardFor(p),
+              if (invited.isNotEmpty) head('Invited programs and classes'),
+              for (final p in invited) cardFor(p),
             ]);
           },
         ),
@@ -231,7 +244,6 @@ class _HomeTabState extends State<HomeTab> {
           alignment: Alignment.centerLeft,
           child: TextButton.icon(onPressed: redeem, icon: const Icon(Icons.vpn_key_outlined, size: 18), label: Text(t('I have an invite code'))),
         ),
-        if (_staffCel != null) StaffCelebrations(future: _staffCel!),
       ]),
     );
   }
@@ -255,16 +267,7 @@ class _AnnouncementBoxState extends State<AnnouncementBox> {
     super.dispose();
   }
 
-  void _show(Map<String, dynamic> a) {
-    showDialog<void>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: Text((a['title'] ?? '').toString().isEmpty ? t('Announcement') : a['title'].toString()),
-        content: SingleChildScrollView(child: Text(a['body'].toString())),
-        actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: Text(t('Close')))],
-      ),
-    );
-  }
+  void _show(Map<String, dynamic> a) => showAnnouncement(context, a);
 
   @override
   Widget build(BuildContext context) {
@@ -295,9 +298,19 @@ class _AnnouncementBoxState extends State<AnnouncementBox> {
                           child: Padding(
                             padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
                             child: ClipRect(
-                              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                                if (title.isNotEmpty) Text('📣 $title', maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 15)),
-                                Text(a['body'].toString(), maxLines: title.isEmpty ? 4 : 3, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 14.5, height: 1.3)),
+                              child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                                Expanded(
+                                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                                    if (title.isNotEmpty) Text('📣 $title', maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 15)),
+                                    Text(a['body'].toString(), maxLines: title.isEmpty ? 4 : 3, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 14.5, height: 1.3)),
+                                    if (a['nominations'] == true) Text(a['i_nominated'] == true ? '✓ ${t('Nominated')}' : t('Tap to nominate'), style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: titleInk)),
+                                  ]),
+                                ),
+                                if (a['has_image'] == true)
+                                  Padding(
+                                    padding: const EdgeInsets.only(left: 10, bottom: 8),
+                                    child: SizedBox(width: 64, height: 64, child: AnnImage(id: a['id'] as int, height: 64)),
+                                  ),
                               ]),
                             ),
                           ),
@@ -339,11 +352,16 @@ class Mantra extends StatelessWidget {
       style = TextStyle(fontSize: 24, color: titleInk, height: 1.5);
     }
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 14),
-      child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
-        FittedBox(fit: BoxFit.scaleDown, child: Text('हरे कृष्ण हरे कृष्ण कृष्ण कृष्ण हरे हरे', maxLines: 1, style: style)),
-        FittedBox(fit: BoxFit.scaleDown, child: Text('हरे राम हरे राम राम राम हरे हरे', maxLines: 1, style: style)),
-      ]),
+      padding: const EdgeInsets.symmetric(horizontal: 22),
+      child: Center(
+        child: FittedBox(
+          fit: BoxFit.scaleDown,
+          child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.center, children: [
+            Text('हरे कृष्ण हरे कृष्ण कृष्ण कृष्ण हरे हरे', textAlign: TextAlign.center, maxLines: 1, style: style),
+            Text('हरे राम हरे राम राम राम हरे हरे', textAlign: TextAlign.center, maxLines: 1, style: style),
+          ]),
+        ),
+      ),
     );
   }
 }
@@ -372,39 +390,56 @@ class _OwnCelebrationState extends State<OwnCelebration> with SingleTickerProvid
     return d.month == n.month && d.day == n.day;
   }
 
-  Widget _card(String emoji, String title, String msg, String who) {
+  Widget _card(String emoji, String title, String sub, String msg, String who, List<String> sparks) {
+    final end = Color.lerp(navy, marigold, 0.5) ?? navy;
     return Container(
       width: double.infinity,
       margin: const EdgeInsets.only(bottom: 12),
       padding: const EdgeInsets.fromLTRB(16, 16, 16, 16),
-      decoration: BoxDecoration(color: navy, borderRadius: BorderRadius.circular(20)),
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(20),
+        gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [navy, end]),
+      ),
       child: Stack(children: [
-        const Positioned(top: 0, right: 6, child: Text('🎉', style: TextStyle(fontSize: 20))),
-        const Positioned(bottom: 0, right: 30, child: Text('✨', style: TextStyle(fontSize: 18))),
-        const Positioned(top: 34, right: 0, child: Text('🎈', style: TextStyle(fontSize: 20))),
-        const Positioned(bottom: 4, left: 0, child: Text('✨', style: TextStyle(fontSize: 16))),
-        Row(children: [
-          AnimatedBuilder(
-            animation: _ac,
-            builder: (c, child) => Transform.translate(offset: Offset(0, -6 * _ac.value), child: child),
-            child: Container(
-              width: 74,
-              height: 74,
-              alignment: Alignment.center,
-              decoration: BoxDecoration(shape: BoxShape.circle, color: marigold),
-              child: Text(emoji, style: const TextStyle(fontSize: 40)),
+        for (var i = 0; i < sparks.length; i++)
+          Positioned.fill(
+            child: AnimatedBuilder(
+              animation: _ac,
+              builder: (c, child) => Align(
+                alignment: Alignment(-0.9 + 1.8 * i / (sparks.length - 1 == 0 ? 1 : sparks.length - 1), -1.0 + 0.25 * ((_ac.value + i * 0.37) % 1.0)),
+                child: child,
+              ),
+              child: Opacity(opacity: 0.9, child: Text(sparks[i], style: const TextStyle(fontSize: 18))),
             ),
           ),
-          const SizedBox(width: 14),
-          Expanded(
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(title, style: heading(24).copyWith(color: Colors.white)),
-              Text(who, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: marigold)),
-              const SizedBox(height: 4),
-              Text(msg, style: const TextStyle(fontSize: 13.5, color: Color(0xFFE9ECF8), height: 1.3)),
+        Padding(
+          padding: const EdgeInsets.only(top: 14),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Row(children: [
+              AnimatedBuilder(
+                animation: _ac,
+                builder: (c, child) => Transform.translate(offset: Offset(0, -6 * _ac.value), child: child),
+                child: Container(
+                  width: 70,
+                  height: 70,
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(shape: BoxShape.circle, color: marigold),
+                  child: Text(emoji, style: const TextStyle(fontSize: 38)),
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerLeft, child: Text(title, maxLines: 1, style: heading(26).copyWith(color: Colors.white))),
+                  FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerLeft, child: Text(who, maxLines: 1, style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: marigold))),
+                  FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerLeft, child: Text(sub, maxLines: 1, style: const TextStyle(fontSize: 14, color: Colors.white))),
+                ]),
+              ),
             ]),
-          ),
-        ]),
+            const SizedBox(height: 10),
+            Text(msg, style: const TextStyle(fontSize: 14, color: Color(0xFFEFF1FA), height: 1.35)),
+          ]),
+        ),
       ]),
     );
   }
@@ -415,10 +450,10 @@ class _OwnCelebrationState extends State<OwnCelebration> with SingleTickerProvid
     final who = addressName(u);
     final out = <Widget>[];
     if (_today(u['dob'])) {
-      out.add(_card('🎂', t('Happy Birthday!'), t('May Lord Krishna shower His blessings on you today and always.'), who));
+      out.add(_card('🎂', t('Happy Birthday!'), t('Today is your special day'), t('May Lord Krishna shower His blessings on you today and always. May your devotional journey grow stronger every day.'), who, const ['🎉', '🎈', '✨', '🎁', '🎊']));
     }
     if (_today(u['anniversary'])) {
-      out.add(_card('💞', t('Happy Anniversary!'), t('May Radha Krishna bless your family with love and devotion.'), who));
+      out.add(_card('💞', t('Happy Anniversary!'), t('Celebrating your journey together'), t('May Radha Krishna bless your family with love, harmony and devotion. May your home always echo with the holy names.'), who, const ['💐', '✨', '🪔', '💞', '🎊']));
     }
     return Column(children: out);
   }
@@ -430,8 +465,9 @@ class ProgramCard extends StatefulWidget {
   final List<Map<String, dynamic>>? items;
   final bool startOpen;
   final bool profileComplete;
+  final Future<Map<String, dynamic>> cel;
   final VoidCallback onChanged;
-  const ProgramCard({super.key, required this.p, required this.items, required this.startOpen, required this.profileComplete, required this.onChanged});
+  const ProgramCard({super.key, required this.p, required this.items, required this.startOpen, required this.profileComplete, required this.cel, required this.onChanged});
   @override
   State<ProgramCard> createState() => _ProgramCardState();
 }
@@ -440,7 +476,7 @@ class _ProgramCardState extends State<ProgramCard> {
   late bool open = widget.startOpen;
   Future<Map<String, dynamic>>? _sched;
   Future<Map<String, dynamic>>? _ann;
-  Future<Map<String, dynamic>>? _cel;
+  bool _week = false;
 
   int get id => widget.p['id'] as int;
   String get status => (widget.p['status'] ?? '').toString();
@@ -455,7 +491,6 @@ class _ProgramCardState extends State<ProgramCard> {
     }
     if (canOpen) {
       _ann ??= Api.programAnnouncements(id);
-      _cel ??= Api.programCelebrations(id);
     }
   }
 
@@ -591,36 +626,85 @@ class _ProgramCardState extends State<ProgramCard> {
   }
 
   Widget _actions() {
-    final links = <Widget>[];
-    Widget link(String label, VoidCallback f, {Color? color}) => TextButton(
+    Widget small(String label, VoidCallback f, {bool filled = false}) => Expanded(
+          child: Padding(
+            padding: const EdgeInsets.only(right: 8),
+            child: SizedBox(
+              height: 38,
+              child: filled
+                  ? FilledButton(style: FilledButton.styleFrom(padding: EdgeInsets.zero), onPressed: f, child: Text(label, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700)))
+                  : OutlinedButton(style: OutlinedButton.styleFrom(padding: EdgeInsets.zero), onPressed: f, child: Text(label, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700))),
+            ),
+          ),
+        );
+    Widget link(String label, VoidCallback f) => TextButton(
           style: TextButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 8), minimumSize: const Size(0, 36)),
           onPressed: f,
-          child: Text(label, style: TextStyle(fontWeight: FontWeight.w700, color: color ?? titleInk, fontSize: 14.5)),
+          child: Text(label, style: TextStyle(fontWeight: FontWeight.w700, color: titleInk, fontSize: 14.5)),
         );
     if (canOpen) {
-      links.add(link('${t('Open program')} ›', () {
-        Navigator.of(context).push(MaterialPageRoute(builder: (_) => ProgramPage(id: id, name: widget.p['name'].toString(), canManage: manages)));
-      }));
-    } else if (status == 'pending') {
-      links.add(Padding(
+      return Row(children: [
+        small(t('Open'), () {
+          Navigator.of(context).push(MaterialPageRoute(builder: (_) => ProgramPage(id: id, name: widget.p['name'].toString(), canManage: manages)));
+        }, filled: true),
+        if (manages) small(t('Announce'), () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => AnnouncementForm(programId: id)))),
+        small(t('Invite'), _invite),
+      ]);
+    }
+    if (status == 'pending') {
+      return Padding(
         padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
         child: Text(t('Awaiting approval'), style: const TextStyle(color: Color(0xFF8A5A00), fontWeight: FontWeight.w700, fontSize: 14.5)),
-      ));
-    } else if (status == 'declined') {
-      links.add(link(t('Request again'), _join));
-    } else if (status == 'left') {
-      links.add(link(t('Join again'), _join));
-    } else if (status == 'removed') {
-      links.add(link(t('Ask to join again'), _join));
-    } else {
-      links.add(link(t('Join this program'), _join));
+      );
     }
-    if (manages) {
-      links.add(link(t('Post announcement'), () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => AnnouncementForm(programId: id)))));
-      links.add(link(t('Invite code'), _code));
-    }
-    if (approved) links.add(link(t('Leave program'), _leave, color: muted));
-    return Wrap(spacing: 4, runSpacing: 0, children: links);
+    if (status == 'declined') return link(t('Request again'), _join);
+    if (status == 'left') return link(t('Join again'), _join);
+    if (status == 'removed') return link(t('Ask to join again'), _join);
+    return link(t('Join this program'), _join);
+  }
+
+  // Invite: friends on WhatsApp for everyone, and the invite code for managers.
+  void _invite() {
+    showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: ground,
+      builder: (ctx) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.all(16),
+          child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(widget.p['name'].toString(), style: heading(20)),
+            const SizedBox(height: 10),
+            SizedBox(
+              width: double.infinity,
+              height: 48,
+              child: FilledButton.icon(
+                onPressed: () {
+                  Navigator.pop(ctx);
+                  Navigator.of(context).push(MaterialPageRoute(builder: (_) => InviteScreen(myName: addressName(Map<String, dynamic>.from((appData['user'] ?? {}) as Map)))));
+                },
+                icon: const Icon(Icons.group_add_outlined),
+                label: Text(t('Invite friends on WhatsApp')),
+              ),
+            ),
+            if (manages) ...[
+              const SizedBox(height: 8),
+              SizedBox(
+                width: double.infinity,
+                height: 48,
+                child: OutlinedButton.icon(
+                  onPressed: () {
+                    Navigator.pop(ctx);
+                    _code();
+                  },
+                  icon: const Icon(Icons.vpn_key_outlined),
+                  label: Text(t('Share program invite code')),
+                ),
+              ),
+            ],
+          ]),
+        ),
+      ),
+    );
   }
 
   @override
@@ -668,12 +752,19 @@ class _ProgramCardState extends State<ProgramCard> {
                     final list = (s.data!['announcements'] as List).cast<Map<String, dynamic>>();
                     return Column(children: [
                       for (final a in list)
-                        Container(
-                          width: double.infinity,
-                          margin: const EdgeInsets.only(bottom: 8),
-                          padding: const EdgeInsets.all(10),
-                          decoration: BoxDecoration(color: cream, borderRadius: BorderRadius.circular(12)),
-                          child: Text('📣 ${(a['title'] ?? '').toString().isEmpty ? '' : '${a['title']}: '}${a['body']}', style: const TextStyle(fontSize: 14, height: 1.3)),
+                        GestureDetector(
+                          onTap: () => showAnnouncement(context, a),
+                          child: Container(
+                            width: double.infinity,
+                            margin: const EdgeInsets.only(bottom: 8),
+                            padding: const EdgeInsets.all(10),
+                            decoration: BoxDecoration(color: cream, borderRadius: BorderRadius.circular(12)),
+                            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                              if (a['has_image'] == true) Padding(padding: const EdgeInsets.only(bottom: 6), child: AnnImage(id: a['id'] as int, height: 120)),
+                              Text('📣 ${(a['title'] ?? '').toString().isEmpty ? '' : '${a['title']}: '}${a['body']}', maxLines: 4, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 14, height: 1.3)),
+                              if (a['nominations'] == true) Text(a['i_nominated'] == true ? '✓ ${t('Nominated')}' : t('Tap to nominate'), style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: titleInk)),
+                            ]),
+                          ),
                         ),
                     ]);
                   },
@@ -694,24 +785,43 @@ class _ProgramCardState extends State<ProgramCard> {
                 Text(t('Nothing scheduled today.'), style: TextStyle(color: muted, fontSize: 14.5)),
               const SizedBox(height: 4),
               _actions(),
-              if (_cel != null)
+              if (canOpen)
                 FutureBuilder<Map<String, dynamic>>(
-                  future: _cel,
+                  future: widget.cel,
                   builder: (c, s) {
                     if (!s.hasData) return const SizedBox.shrink();
-                    final list = (s.data!['items'] as List).cast<Map<String, dynamic>>();
-                    if (list.isEmpty) return const SizedBox.shrink();
+                    final all = (((s.data!['by_program'] as Map?)?['$id']) as List? ?? const []).cast<Map<String, dynamic>>();
+                    if (all.isEmpty) return const SizedBox.shrink();
+                    final today = all.where((i) => ((i['days_away'] as num?)?.toInt() ?? 0) == 0).toList();
+                    final later = all.where((i) => ((i['days_away'] as num?)?.toInt() ?? 0) > 0).toList();
                     return Container(
                       width: double.infinity,
                       margin: const EdgeInsets.only(top: 8),
                       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
                       decoration: BoxDecoration(color: cream, borderRadius: BorderRadius.circular(12)),
                       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                        Padding(padding: const EdgeInsets.only(top: 4), child: Text(t('Birthdays and anniversaries'), style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 14.5))),
-                        for (final i in list.take(8)) CelebrationRow(item: i),
+                        Padding(padding: const EdgeInsets.only(top: 4), child: Text(t('Birthdays and anniversaries today'), style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 14.5))),
+                        if (today.isEmpty) Padding(padding: const EdgeInsets.symmetric(vertical: 6), child: Text(t('None today.'), style: TextStyle(color: muted, fontSize: 14))),
+                        for (final i in today) CelebrationRow(item: i, program: widget.p['name'].toString()),
+                        if (later.isNotEmpty)
+                          TextButton(
+                            style: TextButton.styleFrom(padding: EdgeInsets.zero, minimumSize: const Size(0, 34), alignment: Alignment.centerLeft),
+                            onPressed: () => setState(() => _week = !_week),
+                            child: Text(_week ? t('Hide next 7 days') : '${t('Show next 7 days')} (${later.length})'),
+                          ),
+                        if (_week) for (final i in later) CelebrationRow(item: i, program: widget.p['name'].toString()),
                       ]),
                     );
                   },
+                ),
+              if (approved)
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: TextButton(
+                    style: TextButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 4), minimumSize: const Size(0, 34)),
+                    onPressed: _leave,
+                    child: Text(t('Leave program'), style: TextStyle(color: muted, fontSize: 13.5)),
+                  ),
                 ),
             ]),
           ),
@@ -720,71 +830,43 @@ class _ProgramCardState extends State<ProgramCard> {
   }
 }
 
-// ---------- Birthdays and anniversaries for managers, Admins and the Super Admin ----------
-class StaffCelebrations extends StatelessWidget {
-  final Future<Map<String, dynamic>> future;
-  const StaffCelebrations({super.key, required this.future});
-  @override
-  Widget build(BuildContext context) {
-    return FutureBuilder<Map<String, dynamic>>(
-      future: future,
-      builder: (c, s) {
-        if (!s.hasData) return const SizedBox.shrink();
-        final items = (s.data!['items'] as List).cast<Map<String, dynamic>>();
-        if (items.isEmpty) return const SizedBox.shrink();
-        return Padding(
-          padding: const EdgeInsets.only(top: 6),
-          child: card(
-            color: cream,
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Padding(
-                padding: const EdgeInsets.only(top: 6),
-                child: Text('${t('Birthdays and anniversaries')} · ${t('all programs')}', style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 15)),
-              ),
-              for (final i in items.take(5)) CelebrationRow(item: i, showPrograms: true),
-              if (items.length > 5)
-                TextButton(
-                  onPressed: () => showModalBottomSheet<void>(
-                    context: context,
-                    isScrollControlled: true,
-                    backgroundColor: ground,
-                    builder: (ctx) => SizedBox(
-                      height: MediaQuery.of(ctx).size.height * 0.8,
-                      child: ListView(padding: const EdgeInsets.all(16), children: [
-                        Text(t('Birthdays and anniversaries'), style: heading(22)),
-                        const SizedBox(height: 8),
-                        for (final i in items) CelebrationRow(item: i, showPrograms: true),
-                      ]),
-                    ),
-                  ),
-                  child: Text('${t('See all')} (${items.length})'),
-                ),
-            ]),
-          ),
-        );
-      },
-    );
+String _hiAddress(String s) => s.replaceAll(RegExp(r'Prabhuji$'), 'प्रभुजी').replaceAll(RegExp(r'Mataji$'), 'माताजी');
+
+// The WhatsApp wishes text, in English or Hindi depending on the app language.
+String wishText(Map<String, dynamic> item, String program) {
+  final hi = lang.value == 'hi';
+  final birthday = item['type'] == 'birthday';
+  var who = addressName(item);
+  if (who.isEmpty) who = item['name'].toString();
+  var me = addressName(Map<String, dynamic>.from((appData['user'] ?? {}) as Map));
+  if (hi) {
+    who = _hiAddress(who);
+    me = _hiAddress(me);
+    final head = 'हरे कृष्ण $who! 🙏';
+    final wish = birthday
+        ? 'आपको कृष्णभावनाभावित जन्मदिन की हार्दिक शुभकामनाएँ! 🎂🎉🎈'
+        : 'आपको कृष्णभावनाभावित विवाह वर्षगांठ की हार्दिक शुभकामनाएँ! 💐🎉🎊';
+    const bless = 'भगवान श्रीकृष्ण आप पर सदा अपनी कृपा बरसाते रहें और आप इस अद्भुत आध्यात्मिक कार्यक्रम का हिस्सा बने रहें। कृष्णभावनामृत में आपके उत्तम स्वास्थ्य और कुशलता की प्रार्थना है। 🌸';
+    return '$head\n\n$wish\n\n$bless\n\nसादर,\n$me\n$program';
   }
+  final head = 'Hare Krishna $who! 🙏';
+  final wish = birthday ? 'Wishing you a very happy Krishna conscious birthday! 🎂🎉🎈' : 'Wishing you a very happy Krishna conscious marriage anniversary! 💐🎉🎊';
+  const bless = 'May Lord Krishna shower His blessings on you always, and may you continue to remain a part of this wonderful spiritual program. Praying for your good health and well-being in Krishna consciousness. 🌸';
+  return '$head\n\n$wish\n\n$bless\n\nYours sincerely,\n$me\n$program';
 }
 
 class CelebrationRow extends StatelessWidget {
   final Map<String, dynamic> item;
-  final bool showPrograms;
-  const CelebrationRow({super.key, required this.item, this.showPrograms = false});
+  final String program;
+  const CelebrationRow({super.key, required this.item, this.program = ''});
   @override
   Widget build(BuildContext context) {
     final birthday = item['type'] == 'birthday';
     final phone = item['phone']?.toString();
     final away = (item['days_away'] as num?)?.toInt() ?? 0;
     final name = item['name'].toString();
-    final first = name.trim().split(' ').first;
-    final text = birthday
-        ? 'Hare Krishna $first! Wishing you a very happy Krishna conscious birthday! May Lord Krishna shower His blessings on you always.'
-        : 'Hare Krishna $first! Wishing you a very happy Krishna conscious marriage anniversary! May Radha Krishna bless your family.';
     final kind = t(birthday ? 'Birthday' : 'Anniversary');
     final when = away == 0 ? t('Today') : '${dayShort(item['date'].toString())} · ${t('In')} $away ${t('days')}';
-    final progs = ((item['programs'] as List?) ?? const []).join(', ');
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 5),
       child: Row(children: [
@@ -794,13 +876,12 @@ class CelebrationRow extends StatelessWidget {
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Text(name, style: const TextStyle(fontSize: 14.5, fontWeight: FontWeight.w700), maxLines: 1, overflow: TextOverflow.ellipsis),
             Text('${birthday ? '🎂' : '💐'} $kind · $when', style: TextStyle(fontSize: 12.5, color: muted)),
-            if (showPrograms && progs.isNotEmpty) Text(progs, style: TextStyle(fontSize: 12, color: muted), maxLines: 1, overflow: TextOverflow.ellipsis),
           ]),
         ),
         if (phone != null && away == 0)
           FilledButton.icon(
             style: FilledButton.styleFrom(minimumSize: const Size(0, 36), padding: const EdgeInsets.symmetric(horizontal: 12)),
-            onPressed: () => launchUrl(Uri.parse('https://wa.me/$phone?text=${Uri.encodeComponent(text)}'), mode: LaunchMode.externalApplication),
+            onPressed: () => launchUrl(Uri.parse('https://wa.me/$phone?text=${Uri.encodeComponent(wishText(item, program))}'), mode: LaunchMode.externalApplication),
             icon: const Icon(Icons.chat_bubble_outline, size: 16),
             label: Text(t('Send wishes'), style: const TextStyle(fontSize: 13.5)),
           ),

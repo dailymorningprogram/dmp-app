@@ -98,8 +98,19 @@ class _MyCardViewState extends State<MyCardView> {
 
   String dayName(String ymdStr, int i) {
     if (i == 0) return t('Today');
-    if (i == 1) return t('Yesterday');
-    return dayShort(ymdStr);
+    const m = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+    final d = DateTime.tryParse(ymdStr);
+    return d == null ? ymdStr : '${d.day} ${m[d.month - 1]}';
+  }
+
+  Widget avg(String value, String label) {
+    return Expanded(
+      child: Column(children: [
+        FittedBox(fit: BoxFit.scaleDown, child: Text(value, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700))),
+        const SizedBox(height: 2),
+        Text(label, textAlign: TextAlign.center, style: TextStyle(color: muted, fontSize: 12.5)),
+      ]),
+    );
   }
 
   Widget chart(List<Map<String, dynamic>> series) {
@@ -191,13 +202,25 @@ class _MyCardViewState extends State<MyCardView> {
                 ]),
               ),
               const SizedBox(height: 10),
-              Row(children: [
-                stat(clock12Text(d['avg_wake']?.toString()), t('Average wake-up')),
-                const SizedBox(width: 10),
-                stat(clock12Text(d['avg_sleep']?.toString()), t('Average sleep time')),
-                const SizedBox(width: 10),
-                stat('${d['avg_points'] ?? 0}', t('Average points a day')),
-              ]),
+              card(
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text(t('My averages'), style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 15.5)),
+                  const SizedBox(height: 10),
+                  Row(children: [
+                    avg(clock12Text(d['avg_wake']?.toString()), t('Wake-up')),
+                    avg(clock12Text(d['avg_sleep']?.toString()), t('Sleep')),
+                    avg('${d['avg_points'] ?? 0}', t('Points a day')),
+                  ]),
+                  const SizedBox(height: 12),
+                  Row(children: [
+                    avg('${d['avg_rounds'] ?? 0}', t('Rounds')),
+                    avg('${d['avg_book'] ?? 0} min', t('Reading')),
+                    avg('${d['avg_lecture'] ?? 0} min', t('Hearing')),
+                  ]),
+                  const SizedBox(height: 10),
+                  Text('${t('Best day')}: ${d['best_day'] ?? 0} ${t('points')}', style: TextStyle(color: muted, fontSize: 13)),
+                ]),
+              ),
               const SizedBox(height: 14),
               Text(t('Fill your card'), style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 16)),
               if (committed == 0)
@@ -206,24 +229,31 @@ class _MyCardViewState extends State<MyCardView> {
                   child: Text(t('Set the rounds you are committed to chant in Profile, to earn points for chanting.'), style: const TextStyle(color: Color(0xFF8A5A00), fontSize: 13.5)),
                 ),
               const SizedBox(height: 8),
-              Wrap(spacing: 8, runSpacing: 8, children: [
+              Row(children: [
                 for (var i = 0; i < recent.length; i++)
-                  InkWell(
-                    borderRadius: BorderRadius.circular(12),
-                    onTap: () async {
-                      final ok = await Navigator.of(context).push<bool>(MaterialPageRoute(builder: (_) => SadhanaCardForm(day: recent[i]['day'].toString())));
-                      if (ok == true && mounted) refresh();
-                    },
-                    child: Container(
-                      width: 96,
-                      padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 6),
-                      decoration: BoxDecoration(color: recent[i]['filled'] == true ? cream : surface, borderRadius: BorderRadius.circular(12), border: Border.all(color: recent[i]['filled'] == true ? navy : border)),
-                      child: Column(children: [
-                        Text(dayName(recent[i]['day'].toString(), i), maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13)),
-                        const SizedBox(height: 2),
-                        Text(recent[i]['filled'] == true ? '${signed((recent[i]['points'] as num).toInt())} ${t('pts')}' : t('Fill now'),
-                            style: TextStyle(fontSize: 13, color: recent[i]['filled'] == true ? navy : muted, fontWeight: FontWeight.w700)),
-                      ]),
+                  Expanded(
+                    child: Padding(
+                      padding: EdgeInsets.only(left: i == 0 ? 0 : 6),
+                      child: InkWell(
+                        borderRadius: BorderRadius.circular(12),
+                        onTap: () async {
+                          final ok = await Navigator.of(context).push<bool>(MaterialPageRoute(builder: (_) => SadhanaCardForm(day: recent[i]['day'].toString())));
+                          if (ok == true && mounted) refresh();
+                        },
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(vertical: 9, horizontal: 2),
+                          decoration: BoxDecoration(color: recent[i]['filled'] == true ? cream : surface, borderRadius: BorderRadius.circular(12), border: Border.all(color: recent[i]['filled'] == true ? navy : border)),
+                          child: Column(children: [
+                            FittedBox(fit: BoxFit.scaleDown, child: Text(dayName(recent[i]['day'].toString(), i), maxLines: 1, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13))),
+                            const SizedBox(height: 2),
+                            FittedBox(
+                              fit: BoxFit.scaleDown,
+                              child: Text(recent[i]['filled'] == true ? '${signed((recent[i]['points'] as num).toInt())} ${t('pts')}' : t('Fill now'),
+                                  style: TextStyle(fontSize: 12.5, color: recent[i]['filled'] == true ? navy : muted, fontWeight: FontWeight.w700)),
+                            ),
+                          ]),
+                        ),
+                      ),
                     ),
                   ),
               ]),

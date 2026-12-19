@@ -138,6 +138,8 @@ class Api {
   static Future<Map<String, dynamic>> saveSadhanaCard(Map<String, dynamic> b) => _call('PUT', '/api/sadhana/card', body: b);
   static Future<Map<String, dynamic>> sadhanaSummary(String period) => _call('GET', '/api/sadhana/summary?period=$period');
   static Future<Map<String, dynamic>> sadhanaBoard(int pid, String period) => _call('GET', '/api/sadhana/leaderboard?program_id=$pid&period=$period');
+  static Future<Map<String, dynamic>> homeCelebrations() => _call('GET', '/api/home-celebrations');
+  static Future<Map<String, dynamic>> memberProgress(int pid, int uid, String period) => _call('GET', '/api/programs/$pid/members/$uid/progress?period=$period');
   static Future<Map<String, dynamic>> homePrograms() => _call('GET', '/api/home-programs');
   static Future<Map<String, dynamic>> decideWithReason(int id, int userId, String decision, String reason) =>
       _call('POST', '/api/programs/$id/requests/$userId', body: {'decision': decision, 'reason': reason});
@@ -154,6 +156,25 @@ class Api {
   static Future<Map<String, dynamic>> redeemCode(String code) => _call('POST', '/api/invite-code', body: {'code': code});
   static Future<Map<String, dynamic>> programCelebrations(int id) => _call('GET', '/api/programs/$id/celebrations');
   static Future<Map<String, dynamic>> staffCelebrations() => _call('GET', '/api/staff-celebrations');
+  static final Map<int, Future<Uint8List?>> _annImages = {};
+  static Future<Uint8List?> announcementImage(int id) => _annImages.putIfAbsent(id, () async {
+        try {
+          final user = FirebaseAuth.instance.currentUser;
+          if (user == null) return null;
+          final token = await user.getIdToken();
+          final r = await http.get(Uri.parse('$base/api/announcements/$id/image'), headers: {'Authorization': 'Bearer $token'});
+          return r.statusCode == 200 ? r.bodyBytes : null;
+        } catch (e) {
+          return null;
+        }
+      });
+  static Future<Map<String, dynamic>> nominate(int id, String note) => _call('POST', '/api/announcements/$id/nominate', body: {'note': note});
+  static Future<Map<String, dynamic>> unnominate(int id) => _call('DELETE', '/api/announcements/$id/nominate');
+  static Future<Map<String, dynamic>> nominations(int id) => _call('GET', '/api/announcements/$id/nominations');
+  static Future<Map<String, dynamic>> setCaretaker(int pid, int uid, int? caretakerId) =>
+      _call('POST', '/api/programs/$pid/members/$uid/caretaker', body: {'caretaker_id': caretakerId});
+  static Future<Map<String, dynamic>> addManager(int pid, String email) => _call('POST', '/api/programs/$pid/managers', body: {'email': email});
+  static Future<Map<String, dynamic>> createProgram(Map<String, dynamic> b) => _call('POST', '/api/programs', body: b);
   static Future<Map<String, dynamic>> deleteAccount() => _call('DELETE', '/api/me');
 }
 

@@ -9,6 +9,7 @@ import 'api.dart';
 import 'i18n.dart';
 import 'main.dart';
 import 'notifications.dart';
+import 'settings_screen.dart';
 
 TextStyle heading(double size) => GoogleFonts.marcellus(fontSize: size, color: titleInk, fontWeight: FontWeight.w400);
 
@@ -131,6 +132,18 @@ class _BellButtonState extends State<BellButton> {
   }
 }
 
+// App settings, shown next to the language switch and the bell.
+class SettingsButton extends StatelessWidget {
+  const SettingsButton({super.key});
+  @override
+  Widget build(BuildContext context) {
+    return RoundBtn(
+      onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const SettingsScreen())),
+      child: Icon(Icons.settings_outlined, size: 22, color: ink),
+    );
+  }
+}
+
 // Title row with the language switch and the bell, shown at the top of the main tabs.
 class TabHeader extends StatelessWidget {
   final String title;
@@ -149,6 +162,8 @@ class TabHeader extends StatelessWidget {
       LangButton(),
       SizedBox(width: 8),
       BellButton(),
+      SizedBox(width: 8),
+      SettingsButton(),
     ]);
   }
 }
