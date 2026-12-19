@@ -3,6 +3,7 @@ import 'package:url_launcher/url_launcher.dart';
 
 import 'api.dart';
 import 'home.dart';
+import 'sadhana_card.dart';
 import 'i18n.dart';
 import 'main.dart';
 import 'profile.dart';
@@ -40,7 +41,7 @@ class _ShellState extends State<Shell> {
         : <Widget>[
             Tr(() => HomeTab(user: user, programs: approved, goPrograms: () => setState(() => index = 1), onChanged: widget.reload, profileComplete: widget.profileComplete)),
             Tr(() => ProgramsTab(onChanged: widget.reload, profileComplete: widget.profileComplete)),
-            Tr(() => SadhanaTab()),
+            Tr(() => SadhanaHome()),
             Tr(() => LeaderboardTab()),
             Tr(profile),
           ];

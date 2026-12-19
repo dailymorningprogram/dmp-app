@@ -132,6 +132,12 @@ class Api {
   static Future<Map<String, dynamic>> feedbackInbox() => _call('GET', '/api/feedback/inbox');
   static Future<Map<String, dynamic>> feedbackThread(int id) => _call('GET', '/api/feedback/$id');
   static Future<Map<String, dynamic>> replyFeedback(int id, String body) => _call('POST', '/api/feedback/$id/reply', body: {'body': body});
+  static Future<Map<String, dynamic>> sadhanaConfig() => _call('GET', '/api/sadhana/config');
+  static Future<Map<String, dynamic>> saveSadhanaConfig(Map<String, dynamic> b) => _call('PUT', '/api/sadhana/config', body: b);
+  static Future<Map<String, dynamic>> sadhanaCard(String day) => _call('GET', '/api/sadhana/card?day=$day');
+  static Future<Map<String, dynamic>> saveSadhanaCard(Map<String, dynamic> b) => _call('PUT', '/api/sadhana/card', body: b);
+  static Future<Map<String, dynamic>> sadhanaSummary(String period) => _call('GET', '/api/sadhana/summary?period=$period');
+  static Future<Map<String, dynamic>> sadhanaBoard(int pid, String period) => _call('GET', '/api/sadhana/leaderboard?program_id=$pid&period=$period');
   static Future<Map<String, dynamic>> homePrograms() => _call('GET', '/api/home-programs');
   static Future<Map<String, dynamic>> decideWithReason(int id, int userId, String decision, String reason) =>
       _call('POST', '/api/programs/$id/requests/$userId', body: {'decision': decision, 'reason': reason});

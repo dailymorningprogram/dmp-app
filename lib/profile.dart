@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
 
 import 'admin_tools.dart';
@@ -56,6 +57,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
   late String country = _s('country').isEmpty ? 'India' : _s('country');
   late String code = _s('country_code').isEmpty ? '91' : _s('country_code');
   late String? indiaState = indiaStates.contains(_s('state')) ? _s('state') : null;
+  late final rounds = TextEditingController(text: (u['committed_rounds'] ?? 0).toString() == '0' ? '' : u['committed_rounds'].toString());
   late bool shareDates = (u['share_dates'] ?? 1) == 1;
   late bool allowWishes = (u['allow_wishes'] ?? 1) == 1;
 
@@ -68,7 +70,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
   @override
   void dispose() {
-    for (final c in [legal, initiated, mobile, address, city, stateText, pincode]) {
+    for (final c in [legal, initiated, mobile, address, city, stateText, pincode, rounds]) {
       c.dispose();
     }
     super.dispose();
@@ -208,6 +210,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
         'country': country,
         'marital_status': marital,
         'anniversary': marital == 'Married' ? anniversary : null,
+        'committed_rounds': int.tryParse(rounds.text.trim()) ?? 0,
         'share_dates': shareDates,
         'allow_wishes': allowWishes,
         if (photoData != null) 'photo_data': photoData,
@@ -479,6 +482,13 @@ class _ProfileScreenState extends State<ProfileScreen> {
         controller: pincode,
         keyboardType: country == 'India' ? TextInputType.number : TextInputType.text,
         decoration: InputDecoration(labelText: country == 'India' ? '${t('Pin code')} *' : 'Postal code *'),
+      ),
+      SizedBox(height: 12),
+      TextField(
+        controller: rounds,
+        keyboardType: TextInputType.number,
+        inputFormatters: [FilteringTextInputFormatter.digitsOnly, LengthLimitingTextInputFormatter(2)],
+        decoration: InputDecoration(labelText: t('Rounds I am committed to chant daily'), helperText: t('Only a number. Used for your Sadhana points.')),
       ),
       SizedBox(height: 12),
       DropdownButtonFormField<String>(

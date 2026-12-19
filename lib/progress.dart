@@ -74,13 +74,13 @@ Widget pickers({
 }
 
 // ---------- Sadhana: my streak, minutes and chart ----------
-class SadhanaTab extends StatefulWidget {
-  const SadhanaTab({super.key});
+class AttendanceView extends StatefulWidget {
+  const AttendanceView({super.key});
   @override
-  State<SadhanaTab> createState() => _SadhanaTabState();
+  State<AttendanceView> createState() => _AttendanceViewState();
 }
 
-class _SadhanaTabState extends State<SadhanaTab> {
+class _AttendanceViewState extends State<AttendanceView> {
   List<Map<String, dynamic>> list = [];
   String? listError;
   int progId = 0; // 0 = all programs together
@@ -167,8 +167,6 @@ class _SadhanaTabState extends State<SadhanaTab> {
     return RefreshIndicator(
       onRefresh: refresh,
       child: ListView(physics: const AlwaysScrollableScrollPhysics(), padding: const EdgeInsets.fromLTRB(20, 16, 20, 20), children: [
-        TabHeader(t('Sadhana')),
-        const SizedBox(height: 10),
         if (listError != null)
           Padding(padding: const EdgeInsets.only(bottom: 10), child: ErrorCard(listError!, onRetry: refresh))
         else
@@ -227,6 +225,12 @@ class _SadhanaTabState extends State<SadhanaTab> {
                 stat('${d['period_rate'] ?? 0}%', t('Attendance')),
               ]),
               const SizedBox(height: 10),
+              Row(children: [
+                stat((d['avg_join'] ?? '–').toString(), t('Average joining time')),
+                const SizedBox(width: 10),
+                stat((d['avg_leave'] ?? '–').toString(), t('Average leaving time')),
+              ]),
+              const SizedBox(height: 10),
               card(
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                   Text('${t('Minutes attended')} · $periodName', style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 15)),
@@ -280,6 +284,7 @@ class _LeaderboardTabState extends State<LeaderboardTab> {
   bool loadingList = true;
   int progId = 0;
   String period = '7';
+  bool bySadhana = false;
   Future<Map<String, dynamic>>? data;
 
   @override
@@ -318,7 +323,7 @@ class _LeaderboardTabState extends State<LeaderboardTab> {
 
   void _load() {
     if (list.isEmpty || progId == 0) return;
-    data = Api.leaderboard(progId, period);
+    data = bySadhana ? Api.sadhanaBoard(progId, period) : Api.leaderboard(progId, period);
   }
 
   Future<void> refresh() async {
@@ -349,7 +354,7 @@ class _LeaderboardTabState extends State<LeaderboardTab> {
         Expanded(child: Text(r['name'].toString(), maxLines: 2, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 15, fontWeight: me ? FontWeight.w700 : FontWeight.w400))),
         const SizedBox(width: 8),
         Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
-          Text(hm(r['minutes'] as num), style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 14)),
+          Text(r['points'] != null ? '${r['points']} ${t('pts')}' : hm(r['minutes'] as num), style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 14)),
           Text('${r['days']} ${t('days')}', style: TextStyle(color: muted, fontSize: 12)),
         ]),
       ]),
@@ -368,7 +373,7 @@ class _LeaderboardTabState extends State<LeaderboardTab> {
         final rows = ((s.data!['list'] as List?) ?? []).cast<Map<String, dynamic>>();
         final me = s.data!['me'] as Map<String, dynamic>?;
         final meShown = rows.any((r) => r['me'] == true);
-        if (rows.isEmpty) return card(child: Text(t('No attendance yet for this period.'), style: TextStyle(color: muted)));
+        if (rows.isEmpty) return card(child: Text(t(bySadhana ? 'No sadhana cards filled yet for this period.' : 'No attendance yet for this period.'), style: TextStyle(color: muted)));
         return card(
           padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 6),
           child: Column(children: [
@@ -390,6 +395,22 @@ class _LeaderboardTabState extends State<LeaderboardTab> {
       child: ListView(physics: const AlwaysScrollableScrollPhysics(), padding: const EdgeInsets.fromLTRB(20, 16, 20, 20), children: [
         TabHeader(t('Leaderboard')),
         const SizedBox(height: 10),
+        Padding(
+          padding: const EdgeInsets.only(bottom: 12),
+          child: DropdownButtonFormField<bool>(
+            isExpanded: true,
+            value: bySadhana,
+            decoration: InputDecoration(labelText: t('Ranking by')),
+            items: [
+              DropdownMenuItem<bool>(value: false, child: Text(t('Attendance time'))),
+              DropdownMenuItem<bool>(value: true, child: Text(t('Sadhana points'))),
+            ],
+            onChanged: (v) => setState(() {
+              bySadhana = v ?? false;
+              _load();
+            }),
+          ),
+        ),
         if (list.isNotEmpty)
           Padding(
             padding: const EdgeInsets.only(bottom: 12),
