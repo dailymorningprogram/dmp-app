@@ -70,7 +70,7 @@ class _InviteScreenState extends State<InviteScreen> {
           builder: (c, s) {
             if (!s.hasData) return Padding(padding: EdgeInsets.only(bottom: 12), child: LinearProgressIndicator());
             final all = (s.data!['programs'] as List).cast<Map<String, dynamic>>();
-            final list = all.where((p) => p['status'] == 'approved' || isSuperAdmin).toList();
+            final list = all.where((p) => p['status'] == 'approved' || isStaff).toList();
             if (program == null && list.length == 1) program = list.first;
             return Padding(
               padding: EdgeInsets.only(bottom: 12),
@@ -102,7 +102,6 @@ class _InviteScreenState extends State<InviteScreen> {
         SizedBox(
           height: 48,
           child: FilledButton(
-            style: FilledButton.styleFrom(backgroundColor: Color(0xFF0F7A3D)),
             onPressed: busy ? null : send,
             child: Text('Send invite on WhatsApp', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
           ),

@@ -132,6 +132,22 @@ class Api {
   static Future<Map<String, dynamic>> feedbackInbox() => _call('GET', '/api/feedback/inbox');
   static Future<Map<String, dynamic>> feedbackThread(int id) => _call('GET', '/api/feedback/$id');
   static Future<Map<String, dynamic>> replyFeedback(int id, String body) => _call('POST', '/api/feedback/$id/reply', body: {'body': body});
+  static Future<Map<String, dynamic>> homePrograms() => _call('GET', '/api/home-programs');
+  static Future<Map<String, dynamic>> decideWithReason(int id, int userId, String decision, String reason) =>
+      _call('POST', '/api/programs/$id/requests/$userId', body: {'decision': decision, 'reason': reason});
+  static Future<Map<String, dynamic>> leaveProgram(int id) => _call('POST', '/api/programs/$id/leave');
+  static Future<Map<String, dynamic>> removeMember(int id, int userId) => _call('POST', '/api/programs/$id/members/$userId/remove');
+  static Future<Map<String, dynamic>> announcements() => _call('GET', '/api/announcements');
+  static Future<Map<String, dynamic>> programAnnouncements(int id) => _call('GET', '/api/programs/$id/announcements');
+  static Future<Map<String, dynamic>> manageAnnouncements() => _call('GET', '/api/announcements/manage');
+  static Future<Map<String, dynamic>> postAnnouncement(Map<String, dynamic> b) => _call('POST', '/api/announcements', body: b);
+  static Future<Map<String, dynamic>> deleteAnnouncement(int id) => _call('DELETE', '/api/announcements/$id');
+  static Future<Map<String, dynamic>> admins() => _call('GET', '/api/admin/admins');
+  static Future<Map<String, dynamic>> setAdmin(String email, bool on) => _call('POST', '/api/admin/admins', body: {'email': email, 'on': on});
+  static Future<Map<String, dynamic>> inviteCode(int id, {bool renew = false}) => _call('GET', '/api/programs/$id/invite-code${renew ? '?renew=1' : ''}');
+  static Future<Map<String, dynamic>> redeemCode(String code) => _call('POST', '/api/invite-code', body: {'code': code});
+  static Future<Map<String, dynamic>> programCelebrations(int id) => _call('GET', '/api/programs/$id/celebrations');
+  static Future<Map<String, dynamic>> staffCelebrations() => _call('GET', '/api/staff-celebrations');
   static Future<Map<String, dynamic>> deleteAccount() => _call('DELETE', '/api/me');
 }
 

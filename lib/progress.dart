@@ -25,7 +25,7 @@ const periods = <List<String>>[
 
 Future<List<Map<String, dynamic>>> usablePrograms() async {
   final r = await Api.programs();
-  return (r['programs'] as List).cast<Map<String, dynamic>>().where((p) => p['status'] == 'approved' || isSuperAdmin).toList();
+  return (r['programs'] as List).cast<Map<String, dynamic>>().where((p) => p['status'] == 'approved' || isStaff).toList();
 }
 
 String _plain(Object e) => e.toString();

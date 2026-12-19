@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 
+import 'admin_tools.dart';
 import 'api.dart';
 import 'countries.dart';
 import 'i18n.dart';
@@ -253,7 +254,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
   List<String> get roleLines {
     final lines = <String>[];
-    if (widget.isSuper) lines.add(t('Super Admin'));
+    if (isSuperAdmin) lines.add(t('Super Admin')); else if (isStaff) lines.add(t('Admin'));
     if (isPreacher) lines.add(t('Preacher'));
     for (final p in widget.programs) {
       if (p['status'] != 'approved') continue;
@@ -394,6 +395,20 @@ class _ProfileScreenState extends State<ProfileScreen> {
               onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const SampleDataScreen())),
               child: const Text('Sample data'),
             ),
+          ]),
+        ],
+        if (widget.isSuper || managedPrograms.isNotEmpty) ...[
+          const SizedBox(height: 10),
+          Wrap(spacing: 8, runSpacing: 8, children: [
+            OutlinedButton(
+              onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const AnnouncementsScreen())),
+              child: Text(t('Announcements')),
+            ),
+            if (isSuperAdmin)
+              OutlinedButton(
+                onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const AdminsScreen())),
+                child: Text(t('Admins')),
+              ),
           ]),
         ],
         const SizedBox(height: 16),

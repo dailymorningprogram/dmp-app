@@ -5,7 +5,7 @@ import 'i18n.dart';
 import 'main.dart';
 import 'ui.dart';
 
-bool get canSendNotifications => isSuperAdmin || managedPrograms.isNotEmpty;
+bool get canSendNotifications => isStaff || managedPrograms.isNotEmpty;
 
 String _when(String raw) {
   final d = DateTime.tryParse(raw);
@@ -153,9 +153,9 @@ class _SendScreenState extends State<SendScreen> {
               builder: (c, s) {
                 if (!s.hasData) return LinearProgressIndicator();
                 final all = (s.data!['programs'] as List).cast<Map<String, dynamic>>();
-                final allowed = isSuperAdmin ? all : all.where((p) => p['status'] == 'approved' && p['role'] == 'manager').toList();
+                final allowed = isStaff ? all : all.where((p) => p['status'] == 'approved' && p['role'] == 'manager').toList();
                 if (!chosen) {
-                  programId = isSuperAdmin ? null : (allowed.isEmpty ? null : allowed.first['id'] as int);
+                  programId = isStaff ? null : (allowed.isEmpty ? null : allowed.first['id'] as int);
                   chosen = true;
                 }
                 return DropdownButtonFormField<int?>(
@@ -163,7 +163,7 @@ class _SendScreenState extends State<SendScreen> {
                   value: programId,
                   decoration: InputDecoration(labelText: t('Send to')),
                   items: [
-                    if (isSuperAdmin) DropdownMenuItem<int?>(value: null, child: Text(t('Everyone'))),
+                    if (isStaff) DropdownMenuItem<int?>(value: null, child: Text(t('Everyone'))),
                     for (final p in allowed) DropdownMenuItem<int?>(value: p['id'] as int, child: Text(p['name'].toString())),
                   ],
                   onChanged: (v) => setState(() => programId = v),

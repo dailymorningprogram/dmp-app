@@ -26,6 +26,8 @@ Color get titleInk => pal.title;
 // The latest session from the server (person, roles, programs), shared across screens.
 Map<String, dynamic> appData = {};
 bool get isSuperAdmin => appData['is_super_admin'] == true;
+// Super Admin or Admin: can see and set everything except who the Admins are.
+bool get isStaff => appData['is_admin'] == true || isSuperAdmin;
 bool get isPreacher => appData['is_preacher'] == true;
 List<Map<String, dynamic>> get myPrograms => ((appData['programs'] as List?) ?? const []).cast<Map<String, dynamic>>();
 List<Map<String, dynamic>> get managedPrograms =>

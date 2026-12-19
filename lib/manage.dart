@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'api.dart';
 import 'i18n.dart';
 import 'main.dart';
+import 'programs.dart';
 import 'ui.dart';
 
 // Program Manager: approve or decline people who asked to join.
@@ -19,7 +20,13 @@ class _RequestsScreenState extends State<RequestsScreen> {
 
   Future<void> decide(int userId, String decision) async {
     try {
-      await Api.decide(widget.programId, userId, decision);
+      if (decision == 'declined') {
+        final reason = await askText(context, 'Decline request', 'Reason (optional)');
+        if (reason == null) return;
+        await Api.decideWithReason(widget.programId, userId, decision, reason);
+      } else {
+        await Api.decide(widget.programId, userId, decision);
+      }
       setState(() => _future = Api.requests(widget.programId));
     } catch (e) {
       if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('$e')));
@@ -312,7 +319,7 @@ class _ScheduleEditorState extends State<ScheduleEditor> {
               SizedBox(
                 height: 50,
                 child: FilledButton(
-                  style: FilledButton.styleFrom(backgroundColor: marigold, foregroundColor: const Color(0xFF1B1D29)),
+                  
                   onPressed: saving ? null : save,
                   child: Text(saving ? 'Saving…' : widget.template ? 'Save default plan' : 'Save schedule', style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700)),
                 ),

@@ -56,7 +56,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final canReceive = isSuperAdmin || managedPrograms.isNotEmpty;
+    final canReceive = isStaff || managedPrograms.isNotEmpty;
     return DmpPage(
       back: 'Profile',
       title: 'Settings',

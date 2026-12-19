@@ -32,7 +32,7 @@ class _ProgramsTabState extends State<ProgramsTab> {
   }
 
   void open(Map<String, dynamic> p) {
-    final canManage = isSuperAdmin || p['role'] == 'manager';
+    final canManage = isStaff || p['role'] == 'manager';
     Navigator.of(context).push(MaterialPageRoute(builder: (_) => ProgramPage(id: p['id'] as int, name: p['name'].toString(), canManage: canManage)));
   }
 
@@ -44,8 +44,8 @@ class _ProgramsTabState extends State<ProgramsTab> {
         if (s.connectionState != ConnectionState.done) return Center(child: CircularProgressIndicator());
         if (s.hasError) return Center(child: Padding(padding: EdgeInsets.all(20), child: Text('${s.error}')));
         final list = (s.data!['programs'] as List).cast<Map<String, dynamic>>();
-        final mine = list.where((p) => p['status'] == 'approved' || isSuperAdmin).toList();
-        final others = list.where((p) => !(p['status'] == 'approved' || isSuperAdmin)).toList();
+        final mine = list.where((p) => p['status'] == 'approved' || isStaff).toList();
+        final others = list.where((p) => !(p['status'] == 'approved' || isStaff)).toList();
         return ListView(padding: EdgeInsets.fromLTRB(20, 16, 20, 20), children: [
           TabHeader(t('Programs')),
           SizedBox(height: 10),
@@ -95,7 +95,7 @@ class _ProgramsTabState extends State<ProgramsTab> {
           SizedBox(
             height: 48,
             child: FilledButton.icon(
-              style: FilledButton.styleFrom(backgroundColor: Color(0xFF0F7A40), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12))),
+              style: FilledButton.styleFrom(shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12))),
               onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => InviteScreen(myName: ((appData['user'] ?? {}) as Map)['legal_name']?.toString() ?? ''))),
               icon: Icon(Icons.person_add_alt_1, size: 20),
               label: Text(t('Invite friends'), style: TextStyle(fontSize: 15)),
@@ -111,7 +111,6 @@ class _ProgramsTabState extends State<ProgramsTab> {
     if (status == 'pending') return Text(t('Awaiting approval'), style: TextStyle(color: Color(0xFF8A5A00), fontWeight: FontWeight.w700));
     if (status == 'declined') return Text(t('Declined'), style: TextStyle(color: muted));
     return FilledButton(
-      style: FilledButton.styleFrom(backgroundColor: marigold, foregroundColor: ink),
       onPressed: () => join(p['id'] as int),
       child: Text(t(p['visibility'] == 'public' ? 'Join' : 'Request to join')),
     );
@@ -175,28 +174,21 @@ class _ProgramPageState extends State<ProgramPage> {
               if (widget.canManage)
                 Padding(
                   padding: EdgeInsets.only(bottom: 12),
-                  child: Wrap(spacing: 8, runSpacing: 8, children: [
-                    OutlinedButton(
-                      onPressed: () async {
-                        await Navigator.of(context).push(MaterialPageRoute(builder: (_) => ScheduleEditor(programId: widget.id, name: widget.name)));
-                        setState(() => _schedule = _loadSchedule());
-                      },
-                      child: Text(t('Set schedule')),
-                    ),
-                    OutlinedButton(
-                      onPressed: () async {
-                        await Navigator.of(context).push(MaterialPageRoute(builder: (_) => ScheduleEditor(programId: widget.id, name: widget.name, template: true)));
-                        setState(() => _schedule = _loadSchedule());
-                      },
-                      child: Text(t('Default daily plan')),
-                    ),
-                    OutlinedButton(
-                      onPressed: () async {
-                        await Navigator.of(context).push(MaterialPageRoute(builder: (_) => RequestsScreen(programId: widget.id, name: widget.name)));
-                        setState(() => _people = Api.participants(widget.id));
-                      },
-                      child: Text(t('Join requests')),
-                    ),
+                  child: Row(children: [
+                    Expanded(child: _smallBtn(t('Set schedule'), () async {
+                      await Navigator.of(context).push(MaterialPageRoute(builder: (_) => ScheduleEditor(programId: widget.id, name: widget.name)));
+                      setState(() => _schedule = _loadSchedule());
+                    })),
+                    SizedBox(width: 6),
+                    Expanded(child: _smallBtn(t('Default daily plan'), () async {
+                      await Navigator.of(context).push(MaterialPageRoute(builder: (_) => ScheduleEditor(programId: widget.id, name: widget.name, template: true)));
+                      setState(() => _schedule = _loadSchedule());
+                    })),
+                    SizedBox(width: 6),
+                    Expanded(child: _smallBtn(t('Join requests'), () async {
+                      await Navigator.of(context).push(MaterialPageRoute(builder: (_) => RequestsScreen(programId: widget.id, name: widget.name)));
+                      setState(() => _people = Api.participants(widget.id));
+                    })),
                   ]),
                 ),
               if (tab == 'Schedule') _scheduleTab(),
@@ -206,6 +198,15 @@ class _ProgramPageState extends State<ProgramPage> {
           ),
         ));
   }
+
+  Widget _smallBtn(String label, VoidCallback f) => SizedBox(
+        height: 38,
+        child: OutlinedButton(
+          style: OutlinedButton.styleFrom(padding: EdgeInsets.symmetric(horizontal: 4), minimumSize: Size(0, 38)),
+          onPressed: f,
+          child: FittedBox(fit: BoxFit.scaleDown, child: Text(label, maxLines: 1, style: TextStyle(fontSize: 13))),
+        ),
+      );
 
   Widget _scheduleTab() {
     return FutureBuilder<Map<String, dynamic>>(
@@ -373,6 +374,22 @@ class _ProgramPageState extends State<ProgramPage> {
                       icon: Icon(Icons.more_vert, size: 20, color: muted),
                       onSelected: (role) async {
                         try {
+                          if (role == 'remove') {
+                            final ok = await showDialog<bool>(
+                              context: context,
+                              builder: (ctx) => AlertDialog(
+                                content: Text(t('Remove this person from the program?')),
+                                actions: [
+                                  TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(t('Cancel'))),
+                                  TextButton(onPressed: () => Navigator.pop(ctx, true), child: Text(t('Remove'))),
+                                ],
+                              ),
+                            );
+                            if (ok != true) return;
+                            await Api.removeMember(widget.id, p['id'] as int);
+                            setState(() => _people = Api.participants(widget.id));
+                            return;
+                          }
                           await Api.setRole(widget.id, p['id'] as int, role);
                           setState(() => _people = Api.participants(widget.id));
                         } catch (e) {
@@ -382,7 +399,8 @@ class _ProgramPageState extends State<ProgramPage> {
                       itemBuilder: (_) => [
                         PopupMenuItem(value: 'devotee', child: Text(t('Learner'))),
                         PopupMenuItem(value: 'caretaker', child: Text(t('Caretaker'))),
-                        if (isSuperAdmin) PopupMenuItem(value: 'manager', child: Text(t('Program Manager'))),
+                        if (isStaff) PopupMenuItem(value: 'manager', child: Text(t('Program Manager'))),
+                        PopupMenuItem(value: 'remove', child: Text(t('Remove from program'))),
                       ],
                     ),
                 ]),
