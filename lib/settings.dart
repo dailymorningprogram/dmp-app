@@ -22,22 +22,29 @@ class Pal {
   const Pal(this.navy, this.accent, this.ground, this.surface, this.ink, this.muted, this.border, this.hair, this.cream, this.title, this.dark);
 }
 
+// A theme has four colours: two strong ones (text and buttons, highlight) and two soft ones
+// (the page background, and a lighter one for cards and text boxes).
 class ThemeChoice {
   final String name;
   final Color primary;
   final Color accent;
-  const ThemeChoice(this.name, this.primary, this.accent);
+  final Color soft; // page background in Light mode
+  final Color softer; // cards and text boxes in Light mode
+  const ThemeChoice(this.name, this.primary, this.accent, this.soft, this.softer);
 }
 
+// Set to false to go back to the earlier plain backgrounds (the two strong colours of every theme are unchanged).
+const tintedBackgrounds = true;
+
 const themeChoices = <ThemeChoice>[
-  ThemeChoice('Royal Blue', Color(0xFF1F4FD6), Color(0xFFFFC53D)),
-  ThemeChoice('Emerald', Color(0xFF0B8F4D), Color(0xFFFFA726)),
-  ThemeChoice('Crimson', Color(0xFFD62850), Color(0xFFFFD54F)),
-  ThemeChoice('Sunrise', Color(0xFFE8590C), Color(0xFF26C6B0)),
-  ThemeChoice('Violet', Color(0xFF7C3AED), Color(0xFFF9D423)),
-  ThemeChoice('Turmeric', Color(0xFFB87F00), Color(0xFFFFE082)),
-  ThemeChoice('Turquoise', Color(0xFF0097A7), Color(0xFFFF8A65)),
-  ThemeChoice('Rose Pink', Color(0xFFD6247F), Color(0xFFFFC1DD)),
+  ThemeChoice('Royal Blue', Color(0xFF1F4FD6), Color(0xFFFFC53D), Color(0xFFE4EBFA), Color(0xFFF5F8FE)),
+  ThemeChoice('Emerald', Color(0xFF0B8F4D), Color(0xFFFFA726), Color(0xFFE0F2E8), Color(0xFFF3FAF6)),
+  ThemeChoice('Crimson', Color(0xFFD62850), Color(0xFFFFD54F), Color(0xFFF9E2E7), Color(0xFFFEF4F6)),
+  ThemeChoice('Sunrise', Color(0xFFE8590C), Color(0xFF26C6B0), Color(0xFFFCE8DB), Color(0xFFFFF6F0)),
+  ThemeChoice('Violet', Color(0xFF7C3AED), Color(0xFFF9D423), Color(0xFFEBE4FA), Color(0xFFF8F5FE)),
+  ThemeChoice('Turmeric', Color(0xFFB87F00), Color(0xFFFFE082), Color(0xFFF5EACA), Color(0xFFFFF8E4)),
+  ThemeChoice('Turquoise', Color(0xFF0097A7), Color(0xFFFF8A65), Color(0xFFDBF0F3), Color(0xFFF2FBFC)),
+  ThemeChoice('Rose Pink', Color(0xFFD6247F), Color(0xFFFFC1DD), Color(0xFFF9E1ED), Color(0xFFFEF3F8)),
 ];
 const modeNames = ['Light', 'Dark', 'Warm'];
 
@@ -55,6 +62,10 @@ Pal buildPal(int theme, int mode) {
   if (mode == 2) {
     return Pal(c.primary, c.accent, const Color(0xFFF6E9CF), const Color(0xFFFFF7E6), const Color(0xFF2B2118), const Color(0xFF6B5A45),
         const Color(0xFFCDB98F), const Color(0xFFE8D8B5), const Color(0xFFF3D9A0), c.primary, false);
+  }
+  if (tintedBackgrounds) {
+    return Pal(c.primary, c.accent, c.soft, c.softer, const Color(0xFF1B1D29), const Color(0xFF565A6E),
+        _mix(c.primary, Colors.white, 0.72), _mix(c.primary, Colors.white, 0.86), _mix(c.accent, Colors.white, 0.72), c.primary, false);
   }
   return Pal(c.primary, c.accent, const Color(0xFFF7F5EF), Colors.white, const Color(0xFF1B1D29), const Color(0xFF565A6E),
       const Color(0xFFC9C5B8), const Color(0xFFECE9E0), const Color(0xFFFCEFD2), c.primary, false);

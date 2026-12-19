@@ -346,7 +346,7 @@ class _LeaderboardTabState extends State<LeaderboardTab> {
     return Container(
       constraints: const BoxConstraints(minHeight: 54),
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-      decoration: BoxDecoration(color: me ? cream : Colors.transparent, borderRadius: BorderRadius.circular(10)),
+      decoration: BoxDecoration(color: me ? cream : Colors.transparent, border: Border(bottom: BorderSide(color: hairline))),
       child: Row(children: [
         SizedBox(width: 34, child: Text(medal, style: TextStyle(fontSize: rank <= 3 ? 20 : 15, fontWeight: FontWeight.w700, color: muted))),
         Avatar(userId: (r['id'] as num).toInt(), name: r['name'].toString(), hasPhoto: r['has_photo'] == 1 || r['has_photo'] == true, size: 36),

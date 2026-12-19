@@ -75,6 +75,7 @@ class _Row {
   final segment = TextEditingController();
   final taker = TextEditingController();
   final email = TextEditingController();
+  bool other = false;
   _Row([String t = '', String s = '', String k = '', String e = '']) {
     time.text = t;
     segment.text = s;
@@ -105,11 +106,55 @@ class _ScheduleEditorState extends State<ScheduleEditor> {
   bool loading = true;
   bool saving = false;
   bool fromDefault = false;
+  List<Map<String, dynamic>> teachers = [];
 
   @override
   void initState() {
     super.initState();
+    Api.teachers().then((r) {
+      if (mounted) setState(() => teachers = (r['teachers'] as List).cast<Map<String, dynamic>>());
+    }).catchError((_) {});
     load();
+  }
+
+  String _selFor(_Row r) {
+    final e = r.email.text.trim().toLowerCase();
+    if (r.other) return '__other';
+    if (e.isNotEmpty && teachers.any((x) => x['email'] == e)) return e;
+    if (r.taker.text.trim().isNotEmpty || e.isNotEmpty) return '__other';
+    return '';
+  }
+
+  Widget _takenBy(_Row r) {
+    final sel = _selFor(r);
+    return Column(children: [
+      DropdownButtonFormField<String>(
+        value: sel,
+        isExpanded: true,
+        decoration: InputDecoration(labelText: t('Taken by')),
+        items: [
+          DropdownMenuItem(value: '', child: Text('—', style: TextStyle(color: muted))),
+          for (final x in teachers) DropdownMenuItem(value: x['email'].toString(), child: Text('${x['name']} · ${t(x['role'].toString())}', overflow: TextOverflow.ellipsis)),
+          DropdownMenuItem(value: '__other', child: Text(t('Other (type a name)'))),
+        ],
+        onChanged: (v) => setState(() {
+          if (v == null || v.isEmpty) {
+            r.other = false;
+            r.taker.clear();
+            r.email.clear();
+          } else if (v == '__other') {
+            r.other = true;
+            r.email.clear();
+          } else {
+            r.other = false;
+            final x = teachers.firstWhere((e) => e['email'] == v);
+            r.taker.text = x['name'].toString();
+            r.email.text = v;
+          }
+        }),
+      ),
+      if (sel == '__other') Padding(padding: const EdgeInsets.only(top: 8), child: TextField(controller: r.taker, decoration: InputDecoration(labelText: t('Name of the speaker')))),
+    ]);
   }
 
   @override
@@ -280,10 +325,21 @@ class _ScheduleEditorState extends State<ScheduleEditor> {
                   ),
                 ),
                 const SizedBox(height: 8),
-                Wrap(spacing: 8, runSpacing: 8, children: [
-                  OutlinedButton(onPressed: copyFromDay, child: Text(t('Copy from'))),
-                  OutlinedButton(onPressed: useDefault, child: Text(t('Use default plan'))),
-                  OutlinedButton(onPressed: copyToOthers, child: Text(t('Copy to'))),
+                Row(children: [
+                  for (final b in [[t('Copy from'), copyFromDay], [t('Use default plan'), useDefault], [t('Copy to'), copyToOthers]])
+                    Expanded(
+                      child: Padding(
+                        padding: EdgeInsets.only(right: b[0] == t('Copy to') ? 0 : 6),
+                        child: SizedBox(
+                          height: 40,
+                          child: OutlinedButton(
+                            style: OutlinedButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 4)),
+                            onPressed: b[1] as VoidCallback,
+                            child: FittedBox(fit: BoxFit.scaleDown, child: Text(b[0] as String, maxLines: 1, style: const TextStyle(fontSize: 14))),
+                          ),
+                        ),
+                      ),
+                    ),
                 ]),
                 if (fromDefault)
                   Padding(
@@ -310,9 +366,7 @@ class _ScheduleEditorState extends State<ScheduleEditor> {
                       ),
                     ]),
                     const SizedBox(height: 8),
-                    TextField(controller: rows[i].taker, decoration: const InputDecoration(labelText: 'Taken by (name)')),
-                    const SizedBox(height: 8),
-                    TextField(controller: rows[i].email, keyboardType: TextInputType.emailAddress, decoration: const InputDecoration(labelText: 'Guest preacher\'s email (optional)')),
+                    _takenBy(rows[i]),
                   ]),
                 ),
               TextButton.icon(onPressed: () => setState(() => rows.add(_Row())), icon: const Icon(Icons.add), label: const Text('Add a segment')),
@@ -358,7 +412,7 @@ class _SampleDataScreenState extends State<SampleDataScreen> {
   @override
   Widget build(BuildContext context) {
     return DmpPage(
-      back: 'Profile',
+      back: 'Manage',
       title: 'Sample data',
       children: [
         Text(
@@ -366,7 +420,7 @@ class _SampleDataScreenState extends State<SampleDataScreen> {
             style: TextStyle(color: muted, fontSize: 14, height: 1.4)),
         const SizedBox(height: 14),
         FilledButton(
-          onPressed: busy ? null : () => run(Api.addSampleData, (r) => 'Done. ${r['total']} sample learners, ${r['plan_days']} schedule days, ${r['attendance']} attendance records, ${r['birthdays']} birthdays and ${r['anniversaries']} anniversaries are in place. Restart the app to see them on Home; pull down on Sadhana or Leaderboard to refresh.'),
+          onPressed: busy ? null : () => run(Api.addSampleData, (r) => 'Done. ${r['total']} sample learners, ${r['plan_days']} schedule days, ${r['attendance']} attendance records, ${r['birthdays']} birthdays and ${r['anniversaries']} anniversaries are in place. Your testers found: ${r['testers_found'] ?? 0}${(r['testers_waiting'] as List?)?.isNotEmpty == true ? ', waiting to sign in: ${(r['testers_waiting'] as List).join(', ')}' : ''}. Restart the app to see everything; pull down on Sadhana or Leaderboard to refresh.'),
           child: const Text('Add sample data'),
         ),
         const SizedBox(height: 10),
@@ -392,20 +446,29 @@ class PreachersScreen extends StatefulWidget {
 class _PreachersScreenState extends State<PreachersScreen> {
   final email = TextEditingController();
   final name = TextEditingController();
+  final phone = TextEditingController();
+  final program = TextEditingController();
+  String gender = '';
   late Future<Map<String, dynamic>> _future = Api.preachers();
 
   @override
   void dispose() {
     email.dispose();
     name.dispose();
+    phone.dispose();
+    program.dispose();
     super.dispose();
   }
 
   Future<void> add() async {
     try {
-      await Api.addPreacher(email.text.trim(), name.text.trim());
+      await Api.addPreacher(email.text.trim(), name.text.trim(), phone: phone.text.trim(), gender: gender, program: program.text.trim());
       email.clear();
       name.clear();
+      phone.clear();
+      program.clear();
+      gender = '';
+      if (mounted) toast(context, t('Added'));
       setState(() => _future = Api.preachers());
     } catch (e) {
       if (mounted) toast(context, '$e');
@@ -415,16 +478,31 @@ class _PreachersScreenState extends State<PreachersScreen> {
   @override
   Widget build(BuildContext context) {
     return DmpPage(
-      back: 'Profile',
-      title: 'Preachers (guest teachers)',
+      back: t('Manage'),
+      title: t('Guest teachers'),
       children: [
         Text(
-            'A Preacher signs in with the email you add here, sees only their own classes, and joins the class they are scheduled for. To schedule them, put their email in the "Guest preacher\'s email" box when you set a day\'s schedule.',
+            'Add a new Preacher here first. Then you can choose them in "Taken by" when you set a schedule. People who already use the app (Admins, Program Managers) are in that list already, and if the email belongs to an app user, the missing details are taken from their profile. A Preacher signs in with this email, sees only their own classes, and joins the class they are scheduled for.',
             style: TextStyle(color: muted, fontSize: 14, height: 1.4)),
         SizedBox(height: 12),
         TextField(controller: name, decoration: InputDecoration(labelText: 'Name')),
         SizedBox(height: 8),
         TextField(controller: email, keyboardType: TextInputType.emailAddress, decoration: InputDecoration(labelText: 'Email (the one they sign in with)')),
+        SizedBox(height: 8),
+        TextField(controller: phone, keyboardType: TextInputType.phone, decoration: InputDecoration(labelText: t('Phone number (with country code)'))),
+        SizedBox(height: 8),
+        DropdownButtonFormField<String>(
+          value: gender,
+          decoration: InputDecoration(labelText: t('Gender')),
+          items: [
+            DropdownMenuItem(value: '', child: Text('—')),
+            DropdownMenuItem(value: 'Male', child: Text(t('Male'))),
+            DropdownMenuItem(value: 'Female', child: Text(t('Female'))),
+          ],
+          onChanged: (v) => setState(() => gender = v ?? ''),
+        ),
+        SizedBox(height: 8),
+        TextField(controller: program, decoration: InputDecoration(labelText: t('Program name'))),
         SizedBox(height: 8),
         FilledButton(onPressed: add, child: Text(t('Add'))),
         SizedBox(height: 16),
@@ -445,7 +523,7 @@ class _PreachersScreenState extends State<PreachersScreen> {
                     Expanded(
                       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                         Text((p['name'] ?? p['email']).toString(), style: TextStyle(fontWeight: FontWeight.w700)),
-                        Text(p['email'].toString(), style: TextStyle(color: muted, fontSize: 13)),
+                        Text([p['email'], p['phone'], p['program']].where((e) => (e ?? '').toString().isNotEmpty).join(' · '), style: TextStyle(color: muted, fontSize: 13)),
                       ]),
                     ),
                     IconButton(

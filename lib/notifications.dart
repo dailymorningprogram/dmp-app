@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'api.dart';
 import 'i18n.dart';
 import 'main.dart';
+import 'manage.dart';
 import 'ui.dart';
 
 bool get canSendNotifications => isStaff || managedPrograms.isNotEmpty;
@@ -23,11 +24,19 @@ class NotificationsScreen extends StatefulWidget {
 class _NotificationsScreenState extends State<NotificationsScreen> {
   late Future<Map<String, dynamic>> _future = Api.notifications();
   final Set<int> _seen = {};
+  final Set<int> _gone = {};
 
   void _open(Map<String, dynamic> n) {
     final id = n['id'] as int;
     if (n['is_read'] != true && _seen.add(id)) {
       Api.markRead(id).catchError((_) => <String, dynamic>{});
+    }
+    // A join request goes straight to the page where it is approved or declined.
+    if (n['kind'] == 'join_request' && n['program_id'] != null) {
+      Navigator.of(context)
+          .push(MaterialPageRoute(builder: (_) => RequestsScreen(programId: n['program_id'] as int, name: (n['program'] ?? '').toString())))
+          .then((_) => setState(() {}));
+      return;
     }
     showDialog<void>(
       context: context,
@@ -45,36 +54,53 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
           back: t('Home'),
           title: t('Notifications'),
           children: [
-            Align(
-              alignment: Alignment.centerRight,
-              child: TextButton(
-                onPressed: () async {
-                  final r = await _future;
-                  final unread = (r['notifications'] as List).cast<Map<String, dynamic>>().where((n) => n['is_read'] != true);
-                  for (final n in unread) {
-                    _seen.add(n['id'] as int);
-                    Api.markRead(n['id'] as int).catchError((_) => <String, dynamic>{});
-                  }
-                  if (mounted) setState(() {});
-                },
-                child: Text('Mark all as read'),
-              ),
+            Padding(
+              padding: EdgeInsets.only(bottom: 12),
+              child: Row(children: [
+                if (canSendNotifications)
+                  Expanded(
+                    child: Wrap(spacing: 8, runSpacing: 8, children: [
+                      FilledButton(
+                        style: FilledButton.styleFrom(backgroundColor: marigold, foregroundColor: ink),
+                        onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => SendScreen())),
+                        child: Text(t('Send notification')),
+                      ),
+                      OutlinedButton(
+                        onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => SentScreen())),
+                        child: Text(t('Sent')),
+                      ),
+                    ]),
+                  )
+                else
+                  Spacer(),
+                PopupMenuButton<String>(
+                  icon: Icon(Icons.more_vert, color: muted),
+                  onSelected: (v) async {
+                    if (v == 'read') {
+                      final r = await _future;
+                      final unread = (r['notifications'] as List).cast<Map<String, dynamic>>().where((n) => n['is_read'] != true);
+                      for (final n in unread) {
+                        _seen.add(n['id'] as int);
+                        Api.markRead(n['id'] as int).catchError((_) => <String, dynamic>{});
+                      }
+                      if (mounted) setState(() {});
+                    } else {
+                      try {
+                        await Api.clearNotifications();
+                      } catch (e) {
+                        if (mounted) toast(context, '$e');
+                        return;
+                      }
+                      if (mounted) setState(() => _future = Api.notifications());
+                    }
+                  },
+                  itemBuilder: (_) => [
+                    PopupMenuItem(value: 'read', child: Text(t('Mark all as read'))),
+                    PopupMenuItem(value: 'clear', child: Text(t('Clear all'))),
+                  ],
+                ),
+              ]),
             ),
-            if (canSendNotifications)
-              Padding(
-                padding: EdgeInsets.only(bottom: 12),
-                child: Wrap(spacing: 8, runSpacing: 8, children: [
-                  FilledButton(
-                    style: FilledButton.styleFrom(backgroundColor: marigold, foregroundColor: ink),
-                    onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => SendScreen())),
-                    child: Text(t('Send notification')),
-                  ),
-                  OutlinedButton(
-                    onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => SentScreen())),
-                    child: Text(t('Sent')),
-                  ),
-                ]),
-              ),
             FutureBuilder<Map<String, dynamic>>(
               future: _future,
               builder: (c, s) {
@@ -83,8 +109,17 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                 final list = (s.data!['notifications'] as List).cast<Map<String, dynamic>>();
                 if (list.isEmpty) return Text(t('No notifications yet.'), style: TextStyle(color: muted));
                 return Column(children: [
-                  for (final n in list)
-                    GestureDetector(
+                  for (final n in list.where((x) => !_gone.contains(x['id'])))
+                    Dismissible(
+                      key: ValueKey('n${n['id']}'),
+                      direction: DismissDirection.horizontal,
+                      background: Container(margin: EdgeInsets.only(bottom: 8), decoration: BoxDecoration(color: border, borderRadius: BorderRadius.circular(12)), alignment: Alignment.centerLeft, padding: EdgeInsets.only(left: 18), child: Icon(Icons.delete_outline, color: muted)),
+                      secondaryBackground: Container(margin: EdgeInsets.only(bottom: 8), decoration: BoxDecoration(color: border, borderRadius: BorderRadius.circular(12)), alignment: Alignment.centerRight, padding: EdgeInsets.only(right: 18), child: Icon(Icons.delete_outline, color: muted)),
+                      onDismissed: (_) {
+                        setState(() => _gone.add(n['id'] as int));
+                        Api.dismissNotification(n['id'] as int).catchError((_) => <String, dynamic>{});
+                      },
+                      child: GestureDetector(
                       onTap: () => _open(n),
                       child: Container(
                         margin: EdgeInsets.only(bottom: 8),
@@ -95,10 +130,10 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                           Text(n['title'].toString(), style: TextStyle(fontWeight: FontWeight.w700, fontSize: 15)),
                           if ((n['body'] ?? '').toString().isNotEmpty) Text(n['body'].toString(), maxLines: 2, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 14)),
                           SizedBox(height: 4),
-                          Text('${n['sender']} · ${n['program'] ?? t('Everyone')} · ${_when(n['created_at'].toString())}', style: TextStyle(color: muted, fontSize: 12)),
+                          Text(n['kind'] != null ? _when(n['created_at'].toString()) : '${n['sender']} · ${n['program'] ?? t('Everyone')} · ${_when(n['created_at'].toString())}', style: TextStyle(color: muted, fontSize: 12)),
                         ]),
                       ),
-                    ),
+                    )),
                 ]);
               },
             ),

@@ -54,6 +54,46 @@ class _SettingsScreenState extends State<SettingsScreen> {
 
   Widget _title(String s) => Padding(padding: const EdgeInsets.only(bottom: 8), child: Text(s, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 16)));
 
+  // A small picture of the theme: page colour, a lighter card, the button colour and the highlight dot.
+  Widget _themeTile(int i, bool selected, int md) {
+    final c = themeChoices[i];
+    return GestureDetector(
+      onTap: () => applyLook(i, md),
+      child: Column(children: [
+        Container(
+          width: 64,
+          height: 72,
+          padding: const EdgeInsets.all(5),
+          decoration: BoxDecoration(
+            color: c.soft,
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(color: selected ? ink : c.primary.withOpacity(0.25), width: selected ? 2.5 : 1),
+          ),
+          child: Container(
+            padding: const EdgeInsets.all(5),
+            decoration: BoxDecoration(color: c.softer, borderRadius: BorderRadius.circular(11)),
+            child: Column(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
+              Row(children: [
+                Container(width: 22, height: 5, decoration: BoxDecoration(color: c.primary, borderRadius: BorderRadius.circular(3))),
+                const Spacer(),
+                Container(width: 9, height: 9, decoration: BoxDecoration(shape: BoxShape.circle, color: c.accent)),
+              ]),
+              Container(height: 4, decoration: BoxDecoration(color: c.primary.withOpacity(0.25), borderRadius: BorderRadius.circular(2))),
+              Container(
+                height: 16,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(color: c.primary, borderRadius: BorderRadius.circular(8)),
+                child: selected ? const Icon(Icons.check, size: 12, color: Colors.white) : null,
+              ),
+            ]),
+          ),
+        ),
+        const SizedBox(height: 3),
+        Text(c.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 11.5, color: selected ? ink : muted, fontWeight: selected ? FontWeight.w700 : FontWeight.w400)),
+      ]),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final canReceive = isStaff || managedPrograms.isNotEmpty;
@@ -113,32 +153,14 @@ class _SettingsScreenState extends State<SettingsScreen> {
               valueListenable: modeIndex,
               builder: (c2, md, _) => Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 _title('Colour theme'),
-                Row(children: [
-                  for (var i = 0; i < themeChoices.length; i++)
-                    Expanded(
-                      child: Center(
-                        child: GestureDetector(
-                          onTap: () => applyLook(i, md),
-                          child: Container(
-                            width: 32,
-                            height: 32,
-                            decoration: BoxDecoration(
-                              shape: BoxShape.circle,
-                              color: themeChoices[i].primary,
-                              border: Border.all(color: i == th ? ink : Colors.transparent, width: 2.5),
-                            ),
-                            alignment: Alignment.center,
-                            child: Container(
-                              width: i == th ? 14 : 11,
-                              height: i == th ? 14 : 11,
-                              decoration: BoxDecoration(shape: BoxShape.circle, color: themeChoices[i].accent),
-                              child: i == th ? const Icon(Icons.check, size: 10, color: Color(0xFF1B1D29)) : null,
-                            ),
-                          ),
-                        ),
-                      ),
-                    ),
-                ]),
+                for (var rowStart = 0; rowStart < themeChoices.length; rowStart += 4)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 8),
+                    child: Row(children: [
+                      for (var i = rowStart; i < rowStart + 4 && i < themeChoices.length; i++)
+                        Expanded(child: _themeTile(i, i == th, md)),
+                    ]),
+                  ),
                 const SizedBox(height: 4),
                 Text(themeChoices[th].name, style: TextStyle(color: muted, fontSize: 13)),
                 const SizedBox(height: 10),

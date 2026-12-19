@@ -422,37 +422,12 @@ class _ProfileScreenState extends State<ProfileScreen> {
             ),
           ]),
         ),
-        if (widget.isSuper) ...[
+        if (!isStaff && managedPrograms.isNotEmpty) ...[
           const SizedBox(height: 10),
-          Wrap(spacing: 8, runSpacing: 8, children: [
-            OutlinedButton(
-              onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const PreachersScreen())),
-              child: const Text('Guest teachers'),
-            ),
-            OutlinedButton(
-              onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const SampleDataScreen())),
-              child: const Text('Sample data'),
-            ),
-          ]),
-        ],
-        if (widget.isSuper || managedPrograms.isNotEmpty) ...[
-          const SizedBox(height: 10),
-          Wrap(spacing: 8, runSpacing: 8, children: [
-            OutlinedButton(
-              onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const AnnouncementsScreen())),
-              child: Text(t('Announcements')),
-            ),
-            if (isSuperAdmin)
-              OutlinedButton(
-                onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const AdminsScreen())),
-                child: Text(t('Admins')),
-              ),
-            if (isStaff)
-              OutlinedButton(
-                onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const NewProgramScreen())),
-                child: Text(t('New program')),
-              ),
-          ]),
+          OutlinedButton(
+            onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const AnnouncementsScreen())),
+            child: Text(t('Announcements')),
+          ),
         ],
         const SizedBox(height: 16),
       ],

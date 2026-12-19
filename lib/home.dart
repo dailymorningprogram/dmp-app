@@ -9,6 +9,7 @@ import 'admin_tools.dart';
 import 'api.dart';
 import 'i18n.dart';
 import 'invite.dart';
+import 'manage_hub.dart';
 import 'main.dart';
 import 'programs.dart';
 import 'settings.dart';
@@ -158,18 +159,7 @@ class _HomeTabState extends State<HomeTab> {
     });
   }
 
-  Future<void> redeem() async {
-    final code = await askText(context, t('Invite code'), t('Enter the code you received'));
-    if (code == null || code.isEmpty) return;
-    try {
-      final r = await Api.redeemCode(code);
-      if (!mounted) return;
-      toast(context, '${r['program']}: ${t('now available to join')}');
-      refresh();
-    } catch (e) {
-      if (mounted) toast(context, '$e');
-    }
-  }
+  Future<void> redeem() => redeemInviteCode(context, refresh);
 
   @override
   Widget build(BuildContext context) {
@@ -189,6 +179,7 @@ class _HomeTabState extends State<HomeTab> {
           const SizedBox(width: 8),
           BellButton(),
           const SizedBox(width: 8),
+          const ManageButton(),
           const SettingsButton(),
         ]),
         const SizedBox(height: 6),
@@ -248,7 +239,7 @@ class _HomeTabState extends State<HomeTab> {
         ),
         Align(
           alignment: Alignment.centerLeft,
-          child: TextButton.icon(onPressed: redeem, icon: const Icon(Icons.vpn_key_outlined, size: 18), label: Text(t('I have an invite code'))),
+          child: TextButton.icon(onPressed: redeem, icon: const Icon(Icons.vpn_key_outlined, size: 18), label: Text(t('Have an invite code?'))),
         ),
       ]),
     );
@@ -581,12 +572,21 @@ class _ProgramCardState extends State<ProgramCard> {
 
   Widget _statusLine() {
     if (approved) {
-      final cn = (widget.p['caretaker_name'] ?? '').toString();
-      return Text('${t('Joined')} · $_roleLabel${cn.isNotEmpty ? ' · ${t('Your caretaker')}: $cn' : ''}', style: const TextStyle(color: Color(0xFF1E6B45), fontSize: 13, fontWeight: FontWeight.w700));
+      return Text('${t('Joined')} · $_roleLabel', style: TextStyle(color: titleInk, fontSize: 13, fontWeight: FontWeight.w700));
     }
     if (status == 'pending') return Text(t('Awaiting approval'), style: const TextStyle(color: Color(0xFF8A5A00), fontSize: 13, fontWeight: FontWeight.w700));
-    if (status == 'declined') return Text(t('Request declined'), style: TextStyle(color: muted, fontSize: 13));
-    return Text(t(widget.p['visibility'] == 'private' ? 'By invitation' : 'Open to join'), style: TextStyle(color: muted, fontSize: 13));
+    final label = status == 'declined' ? t('Request again') : status == 'left' ? t('Join again') : status == 'removed' ? t('Ask to join again') : t('Sign-Up');
+    return Padding(
+      padding: const EdgeInsets.only(top: 4),
+      child: SizedBox(
+        height: 32,
+        child: FilledButton(
+          style: FilledButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 16), minimumSize: const Size(0, 32), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16))),
+          onPressed: _join,
+          child: Text(label, style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w700)),
+        ),
+      ),
+    );
   }
 
   Widget _actions() {
@@ -606,26 +606,14 @@ class _ProgramCardState extends State<ProgramCard> {
           onPressed: f,
           child: Text(label, style: TextStyle(fontWeight: FontWeight.w700, color: titleInk, fontSize: 14.5)),
         );
-    if (canOpen) {
-      return Row(children: [
-        if (manages) small(t('Announce'), () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => AnnouncementForm(programId: id)))),
-        small(t('Invite'), _invite),
-        small(t('Open'), () async {
-          await Navigator.of(context).push(MaterialPageRoute(builder: (_) => ProgramPage(id: id, name: widget.p['name'].toString(), canManage: manages)));
-          widget.onChanged();
-        }, filled: true),
-      ]);
-    }
-    if (status == 'pending') {
-      return Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
-        child: Text(t('Awaiting approval'), style: const TextStyle(color: Color(0xFF8A5A00), fontWeight: FontWeight.w700, fontSize: 14.5)),
-      );
-    }
-    if (status == 'declined') return link(t('Request again'), _join);
-    if (status == 'left') return link(t('Join again'), _join);
-    if (status == 'removed') return link(t('Ask to join again'), _join);
-    return link(t('Join this program'), _join);
+    if (!canOpen) return const SizedBox.shrink();
+    final items = widget.items;
+    final live = approved && items != null && activeSeg(items) != null;
+    return Row(children: [
+      if (manages) small(t('Announce'), () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => AnnouncementForm(programId: id)))),
+      small(t('Invite'), _invite),
+      if (approved) small(t('Join Now'), () => zoomSoon(context), filled: live),
+    ]);
   }
 
   // Invite: friends on WhatsApp for everyone, and the invite code for managers.
@@ -677,7 +665,7 @@ class _ProgramCardState extends State<ProgramCard> {
     if (open) _ensure();
     final items = widget.items;
     final act = (approved && items != null) ? activeSeg(items) : null;
-    final badge = act == null ? null : (act.live ? t('Live now') : '${t('Starts in')} ${act.minsToStart} ${t('min')}');
+    final badge = (act != null && act.live) ? t('Live Now') : null;
     return Container(
       margin: const EdgeInsets.only(bottom: 10),
       decoration: BoxDecoration(color: surface, borderRadius: BorderRadius.circular(16), border: act != null ? Border.all(color: navy, width: 1.5) : null),
@@ -691,7 +679,6 @@ class _ProgramCardState extends State<ProgramCard> {
               Expanded(
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                   Text(widget.p['name'].toString(), style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700)),
-                  if (_desc.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 2, bottom: 3), child: Text(_desc, style: TextStyle(fontSize: 13, color: muted, height: 1.25))),
                   _statusLine(),
                 ]),
               ),
@@ -710,6 +697,9 @@ class _ProgramCardState extends State<ProgramCard> {
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 0, 16, 10),
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              if (_desc.isNotEmpty) Padding(padding: const EdgeInsets.only(bottom: 8), child: Text(_desc, style: TextStyle(fontSize: 14, color: muted, height: 1.3))),
+              if (approved && (widget.p['caretaker_name'] ?? '').toString().isNotEmpty)
+                Padding(padding: const EdgeInsets.only(bottom: 8), child: Text('${t('Your caretaker')}: ${widget.p['caretaker_name']}', style: TextStyle(fontSize: 13.5, color: titleInk, fontWeight: FontWeight.w700))),
               if (_ann != null)
                 FutureBuilder<Map<String, dynamic>>(
                   future: _ann,
@@ -804,10 +794,10 @@ String wishText(Map<String, dynamic> item, String program) {
   final birthday = item['type'] == 'birthday';
   var who = addressName(item);
   if (who.isEmpty) who = item['name'].toString();
-  var me = addressName(Map<String, dynamic>.from((appData['user'] ?? {}) as Map));
+  final u0 = Map<String, dynamic>.from((appData['user'] ?? {}) as Map);
+  final me = ((u0['initiated_name'] ?? '').toString().trim().isNotEmpty ? u0['initiated_name'] : (u0['legal_name'] ?? '')).toString().trim();
   if (hi) {
     who = _hiAddress(who);
-    me = _hiAddress(me);
     final head = 'हरे कृष्ण $who! 🙏';
     final wish = birthday
         ? 'आपको कृष्णभावनाभावित जन्मदिन की हार्दिक शुभकामनाएँ! 🎂🎉🎈'

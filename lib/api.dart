@@ -118,6 +118,10 @@ class Api {
   static Future<Map<String, dynamic>> setRole(int pid, int userId, String role) =>
       _call('POST', '/api/programs/$pid/roles', body: {'user_id': userId, 'role': role});
   static Future<Map<String, dynamic>> notifications() => _call('GET', '/api/notifications');
+  static Future<Map<String, dynamic>> dismissNotification(int id) => _call('POST', '/api/notifications/$id/dismiss');
+  static Future<Map<String, dynamic>> clearNotifications() => _call('POST', '/api/notifications/clear');
+  static Future<Map<String, dynamic>> teachers() => _call('GET', '/api/teachers');
+  static Future<Map<String, dynamic>> memberProfile(int pid, int uid) => _call('GET', '/api/programs/$pid/members/$uid/profile');
   static Future<Map<String, dynamic>> markRead(int id) => _call('POST', '/api/notifications/$id/read');
   static Future<Map<String, dynamic>> sentNotifications() => _call('GET', '/api/notifications/sent');
   static Future<Map<String, dynamic>> sendNotification(Map<String, dynamic> b) => _call('POST', '/api/notifications', body: b);
@@ -125,7 +129,8 @@ class Api {
   static Future<Map<String, dynamic>> celebrations() => _call('GET', '/api/today-celebrations');
   static Future<Map<String, dynamic>> mySessions() => _call('GET', '/api/my-sessions');
   static Future<Map<String, dynamic>> preachers() => _call('GET', '/api/preachers');
-  static Future<Map<String, dynamic>> addPreacher(String email, String name) => _call('POST', '/api/preachers', body: {'email': email, 'name': name});
+  static Future<Map<String, dynamic>> addPreacher(String email, String name, {String phone = '', String gender = '', String program = ''}) =>
+      _call('POST', '/api/preachers', body: {'email': email, 'name': name, 'phone': phone, 'gender': gender, 'program': program});
   static Future<Map<String, dynamic>> removePreacher(String email) => _call('DELETE', '/api/preachers/${Uri.encodeComponent(email)}');
   static Future<Map<String, dynamic>> sendFeedback(Map<String, dynamic> b) => _call('POST', '/api/feedback', body: b);
   static Future<Map<String, dynamic>> myFeedback() => _call('GET', '/api/feedback/mine');

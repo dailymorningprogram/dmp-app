@@ -103,6 +103,16 @@ class _MyCardViewState extends State<MyCardView> {
     return d == null ? ymdStr : '${d.day} ${m[d.month - 1]}';
   }
 
+  // Three figures in a row with short vertical lines between them (the lines stop short of the edges).
+  Widget avgRow(List<Widget> cells) {
+    return Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
+      for (var i = 0; i < cells.length; i++) ...[
+        if (i > 0) Container(width: 1.5, height: 40, margin: const EdgeInsets.symmetric(vertical: 4), color: navy.withOpacity(0.55)),
+        cells[i],
+      ],
+    ]);
+  }
+
   Widget avg(String value, String label) {
     return Expanded(
       child: Column(children: [
@@ -206,13 +216,13 @@ class _MyCardViewState extends State<MyCardView> {
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                   Text(t('My averages'), style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 15.5)),
                   const SizedBox(height: 10),
-                  Row(children: [
+                  avgRow([
                     avg(clock12Text(d['avg_wake']?.toString()), t('Wake-up')),
                     avg(clock12Text(d['avg_sleep']?.toString()), t('Sleep')),
                     avg('${d['avg_points'] ?? 0}', t('Points a day')),
                   ]),
-                  const SizedBox(height: 12),
-                  Row(children: [
+                  Padding(padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 8), child: Container(height: 1.5, color: navy.withOpacity(0.55))),
+                  avgRow([
                     avg('${d['avg_rounds'] ?? 0}', t('Rounds')),
                     avg('${d['avg_book'] ?? 0} min', t('Reading')),
                     avg('${d['avg_lecture'] ?? 0} min', t('Hearing')),
@@ -222,7 +232,7 @@ class _MyCardViewState extends State<MyCardView> {
                 ]),
               ),
               const SizedBox(height: 14),
-              Text(t('Fill your card'), style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 16)),
+              Text(t('Fill your Sadhana'), style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 16)),
               if (committed == 0)
                 Padding(
                   padding: const EdgeInsets.only(top: 4),
@@ -522,7 +532,7 @@ class _ScoringScreenState extends State<ScoringScreen> {
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Text(t(_partNames[key]!), style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 15.5)),
         const SizedBox(height: 4),
-        for (final s in steps) line(_ladderLimit(key, l, s[0] as num), s[1] as num),
+        for (final s in steps) ...[line(_ladderLimit(key, l, s[0] as num), s[1] as num), Divider(height: 1, thickness: 1, color: hairline)],
         line(_ladderOther(key, l), l['otherwise'] as num),
       ]),
     );
@@ -567,6 +577,7 @@ class _ScoringScreenState extends State<ScoringScreen> {
                 Text(t('Deity worship with full arati'), style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 15.5)),
                 const SizedBox(height: 4),
                 line(t('Morning'), cfg['morning'] as num),
+                Divider(height: 1, thickness: 1, color: hairline),
                 line(t('Evening'), cfg['evening'] as num),
               ]),
             ),

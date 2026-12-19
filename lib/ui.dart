@@ -9,6 +9,7 @@ import 'api.dart';
 import 'i18n.dart';
 import 'main.dart';
 import 'notifications.dart';
+import 'manage_hub.dart';
 import 'settings_screen.dart';
 
 TextStyle heading(double size) => GoogleFonts.marcellus(fontSize: size, color: titleInk, fontWeight: FontWeight.w400);
@@ -163,6 +164,7 @@ class TabHeader extends StatelessWidget {
       SizedBox(width: 8),
       BellButton(),
       SizedBox(width: 8),
+      ManageButton(),
       SettingsButton(),
     ]);
   }
