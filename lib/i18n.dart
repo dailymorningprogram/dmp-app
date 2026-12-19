@@ -327,4 +327,10 @@ const Map<String, String> _hi = {
   'Female': 'महिला',
   'Added': 'जोड़ा गया',
   'Caretaker: not assigned': 'केयरटेकर: नियुक्त नहीं',
+  'Left or removed': 'छोड़ने या हटाए गए',
+  'Kept for one year, then deleted.': 'एक वर्ष तक रखा जाता है, फिर हटा दिया जाता है।',
+  'Nobody has left yet.': 'अभी तक किसी ने नहीं छोड़ा।',
+  'Removed': 'हटाए गए',
+  'Left': 'छोड़ा',
+  'Reason': 'कारण',
 };

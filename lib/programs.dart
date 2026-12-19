@@ -461,6 +461,15 @@ class _ProgramPageState extends State<ProgramPage> {
                   label: Text(t('Add Program Manager by email')),
                 ),
               ),
+            if (details && !isCaretaker)
+              Align(
+                alignment: Alignment.centerLeft,
+                child: TextButton.icon(
+                  onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => PastMembersScreen(programId: widget.id, name: t('Participants')))),
+                  icon: const Icon(Icons.history, size: 18),
+                  label: Text(t('Left or removed')),
+                ),
+              ),
             if (isCaretaker)
               Padding(
                 padding: const EdgeInsets.only(top: 6, bottom: 4),

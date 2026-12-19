@@ -28,8 +28,8 @@ class ThemeChoice {
   final String name;
   final Color primary;
   final Color accent;
-  final Color soft; // page background in Light mode
-  final Color softer; // cards and text boxes in Light mode
+  final Color soft; // page background in Light mode (very light tint of a contrasting hue)
+  final Color softer; // cards and text boxes in Light mode (slightly deeper shade of the same hue)
   const ThemeChoice(this.name, this.primary, this.accent, this.soft, this.softer);
 }
 
@@ -37,14 +37,14 @@ class ThemeChoice {
 const tintedBackgrounds = true;
 
 const themeChoices = <ThemeChoice>[
-  ThemeChoice('Royal Blue', Color(0xFF1F4FD6), Color(0xFFFFC53D), Color(0xFFE4EBFA), Color(0xFFF5F8FE)),
-  ThemeChoice('Emerald', Color(0xFF0B8F4D), Color(0xFFFFA726), Color(0xFFE0F2E8), Color(0xFFF3FAF6)),
-  ThemeChoice('Crimson', Color(0xFFD62850), Color(0xFFFFD54F), Color(0xFFF9E2E7), Color(0xFFFEF4F6)),
-  ThemeChoice('Sunrise', Color(0xFFE8590C), Color(0xFF26C6B0), Color(0xFFFCE8DB), Color(0xFFFFF6F0)),
-  ThemeChoice('Violet', Color(0xFF7C3AED), Color(0xFFF9D423), Color(0xFFEBE4FA), Color(0xFFF8F5FE)),
-  ThemeChoice('Turmeric', Color(0xFFB87F00), Color(0xFFFFE082), Color(0xFFF5EACA), Color(0xFFFFF8E4)),
-  ThemeChoice('Turquoise', Color(0xFF0097A7), Color(0xFFFF8A65), Color(0xFFDBF0F3), Color(0xFFF2FBFC)),
-  ThemeChoice('Rose Pink', Color(0xFFD6247F), Color(0xFFFFC1DD), Color(0xFFF9E1ED), Color(0xFFFEF3F8)),
+  ThemeChoice('Royal Blue', Color(0xFF1F4FD6), Color(0xFFFFC53D), Color(0xFFFBF7EE), Color(0xFFF3E9D2)),
+  ThemeChoice('Emerald', Color(0xFF0B8F4D), Color(0xFFFFA726), Color(0xFFFFF8F3), Color(0xFFFCE9DC)),
+  ThemeChoice('Crimson', Color(0xFFD62850), Color(0xFFFFD54F), Color(0xFFF4F8F5), Color(0xFFE3EEE7)),
+  ThemeChoice('Sunrise', Color(0xFFE8590C), Color(0xFF26C6B0), Color(0xFFF2F8FC), Color(0xFFDFECF5)),
+  ThemeChoice('Violet', Color(0xFF7C3AED), Color(0xFFF9D423), Color(0xFFFFFBEA), Color(0xFFF8F0C9)),
+  ThemeChoice('Turmeric', Color(0xFFB87F00), Color(0xFFFFE082), Color(0xFFF6F4FB), Color(0xFFE8E4F4)),
+  ThemeChoice('Turquoise', Color(0xFF0097A7), Color(0xFFFF8A65), Color(0xFFFFF7F2), Color(0xFFFDE6DA)),
+  ThemeChoice('Rose Pink', Color(0xFFD6247F), Color(0xFFFFC1DD), Color(0xFFF2FAF6), Color(0xFFDFF1E7)),
 ];
 const modeNames = ['Light', 'Dark', 'Warm'];
 

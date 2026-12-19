@@ -121,6 +121,7 @@ class Api {
   static Future<Map<String, dynamic>> dismissNotification(int id) => _call('POST', '/api/notifications/$id/dismiss');
   static Future<Map<String, dynamic>> clearNotifications() => _call('POST', '/api/notifications/clear');
   static Future<Map<String, dynamic>> teachers() => _call('GET', '/api/teachers');
+  static Future<Map<String, dynamic>> pastMembers(int pid) => _call('GET', '/api/programs/$pid/past-members');
   static Future<Map<String, dynamic>> memberProfile(int pid, int uid) => _call('GET', '/api/programs/$pid/members/$uid/profile');
   static Future<Map<String, dynamic>> markRead(int id) => _call('POST', '/api/notifications/$id/read');
   static Future<Map<String, dynamic>> sentNotifications() => _call('GET', '/api/notifications/sent');

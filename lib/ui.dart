@@ -150,13 +150,13 @@ class TabHeader extends StatelessWidget {
   final String title;
   final String? subtitle;
   final double size;
-  const TabHeader(this.title, {super.key, this.subtitle, this.size = 26});
+  const TabHeader(this.title, {super.key, this.subtitle, this.size = 23});
   @override
   Widget build(BuildContext context) {
     return Row(children: [
       Expanded(
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text(title, style: heading(size)),
+          FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerLeft, child: Text(title, maxLines: 1, style: heading(size))),
           if (subtitle != null) Text(subtitle!, style: TextStyle(fontSize: 14, color: muted)),
         ]),
       ),
@@ -232,29 +232,14 @@ class _SadhanaPainter extends CustomPainter {
     final p = Paint()
       ..color = color
       ..style = PaintingStyle.stroke
-      ..strokeWidth = 1.9
+      ..strokeWidth = 1.7
       ..strokeCap = StrokeCap.round
       ..strokeJoin = StrokeJoin.round;
-    canvas.drawCircle(Offset(12, 4.4), 2.6, p);
-    final body = Path()
-      ..moveTo(8.2, 9.4)
-      ..quadraticBezierTo(12, 8.0, 15.8, 9.4)
-      ..lineTo(14.6, 15.2)
-      ..lineTo(9.4, 15.2)
-      ..close();
-    canvas.drawPath(body, p);
-    canvas.drawPath(Path()..moveTo(8.2, 9.6)..quadraticBezierTo(5.2, 12.2, 5.8, 15.8), p);
-    canvas.drawPath(Path()..moveTo(15.8, 9.6)..quadraticBezierTo(18.8, 12.2, 18.2, 15.8), p);
-    final legs = Path()
-      ..moveTo(3.2, 19.2)
-      ..quadraticBezierTo(3.2, 16.4, 6.2, 16.2)
-      ..lineTo(17.8, 16.2)
-      ..quadraticBezierTo(20.8, 16.4, 20.8, 19.2)
-      ..quadraticBezierTo(20.8, 20.8, 18.6, 20.8)
-      ..lineTo(5.4, 20.8)
-      ..quadraticBezierTo(3.2, 20.8, 3.2, 19.2);
-    canvas.drawPath(legs, p);
-    canvas.drawPath(Path()..moveTo(7.4, 20.6)..quadraticBezierTo(12, 16.6, 16.6, 20.6), p);
+    canvas.drawCircle(Offset(12, 5.2), 2.4, p);
+    canvas.drawPath(Path()..moveTo(12, 8.8)..lineTo(8, 16.2), p);
+    canvas.drawPath(Path()..moveTo(12, 8.8)..lineTo(16, 16.2), p);
+    canvas.drawPath(Path()..moveTo(8, 16.2)..lineTo(4, 19)..moveTo(16, 16.2)..lineTo(20, 19), p);
+    canvas.drawPath(Path()..moveTo(4, 19)..quadraticBezierTo(12, 22, 20, 19), p);
   }
 
   @override

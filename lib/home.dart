@@ -606,13 +606,13 @@ class _ProgramCardState extends State<ProgramCard> {
           onPressed: f,
           child: Text(label, style: TextStyle(fontWeight: FontWeight.w700, color: titleInk, fontSize: 14.5)),
         );
-    if (!canOpen) return const SizedBox.shrink();
+    if (!approved) return const SizedBox.shrink();
     final items = widget.items;
     final live = approved && items != null && activeSeg(items) != null;
     return Row(children: [
       if (manages) small(t('Announce'), () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => AnnouncementForm(programId: id)))),
       small(t('Invite'), _invite),
-      if (approved) small(t('Join Now'), () => zoomSoon(context), filled: live),
+      if (live) small(t('Join Now'), () => zoomSoon(context), filled: true),
     ]);
   }
 

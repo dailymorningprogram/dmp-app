@@ -234,3 +234,60 @@ class _ViewProfileScreenState extends State<ViewProfileScreen> {
     );
   }
 }
+
+
+// Who left or was removed from a program, and why (managers and admins).
+class PastMembersScreen extends StatelessWidget {
+  final int programId;
+  final String name;
+  const PastMembersScreen({super.key, required this.programId, required this.name});
+
+  String _date(dynamic v) {
+    final d = DateTime.tryParse((v ?? '').toString());
+    if (d == null) return '';
+    const m = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+    final l = d.toLocal();
+    return '${l.day} ${m[l.month - 1]} ${l.year}';
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      backgroundColor: ground,
+      body: SafeArea(
+        child: ListView(padding: const EdgeInsets.all(16), children: [
+          BackRow(name),
+          Text(t('Left or removed'), style: heading(24)),
+          const SizedBox(height: 4),
+          Text(t('Kept for one year, then deleted.'), style: TextStyle(color: muted, fontSize: 14)),
+          const SizedBox(height: 12),
+          FutureBuilder<Map<String, dynamic>>(
+            future: Api.pastMembers(programId),
+            builder: (c, s) {
+              if (s.connectionState != ConnectionState.done) return const LinearProgressIndicator();
+              if (s.hasError) return Text('${s.error}');
+              final list = (s.data!['past'] as List).cast<Map<String, dynamic>>();
+              if (list.isEmpty) return card(child: Text(t('Nobody has left yet.')));
+              return card(
+                child: Column(children: [
+                  for (var i = 0; i < list.length; i++)
+                    Container(
+                      width: double.infinity,
+                      padding: const EdgeInsets.symmetric(vertical: 10),
+                      decoration: BoxDecoration(border: i == list.length - 1 ? null : Border(bottom: BorderSide(color: hairline))),
+                      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                        Text((list[i]['name'] ?? '').toString(), style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 15.5)),
+                        Text('${list[i]['status'] == 'removed' ? t('Removed') : t('Left')} · ${_date(list[i]['when'])}', style: TextStyle(color: titleInk, fontSize: 13.5, fontWeight: FontWeight.w600)),
+                        if ((list[i]['reason'] ?? '').toString().isNotEmpty)
+                          Padding(padding: const EdgeInsets.only(top: 2), child: Text('${t('Reason')}: ${list[i]['reason']}', style: TextStyle(color: muted, fontSize: 14))),
+                      ]),
+                    ),
+                ]),
+              );
+            },
+          ),
+        ]),
+      ),
+    );
+  }
+}
