@@ -224,14 +224,55 @@ class _ProfileScreenState extends State<ProfileScreen> {
   }
 
   Future<void> deleteAccount() async {
+    // Step 1: a gentle appeal.
+    final go = await showDialog<bool>(
+      context: context,
+      builder: (c) => AlertDialog(
+        title: Text(t('Please reconsider 🙏')),
+        content: SingleChildScrollView(
+          child: Text(t('This program is a good platform for your spiritual progress and growth. Every morning you spend here, every round you chant and every class you hear is a step towards Krishna.\n\nIf you leave now, you may miss the association, the encouragement and the opportunity that are waiting for you. Please take a moment and think again.'), style: const TextStyle(height: 1.4)),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(c, false), child: Text(t('I will stay'))),
+          TextButton(onPressed: () => Navigator.pop(c, true), child: Text(t('Continue'), style: TextStyle(color: muted))),
+        ],
+      ),
+    );
+    if (go != true) return;
+    // Step 2: pause instead, or delete.
+    final choice = await showDialog<String>(
+      context: context,
+      builder: (c) => AlertDialog(
+        title: Text(t('Take a break instead?')),
+        content: Text(t('We would love to welcome you back. If you change your mind in the coming 3 months, just sign in again: we keep your performance, attendance and Sadhana cards safe so that you can continue from where you stopped.\n\nPause my account hides you from the programs for now and keeps everything. Delete permanently erases everything and we keep nothing.'), style: const TextStyle(height: 1.4)),
+        actionsOverflowDirection: VerticalDirection.down,
+        actionsOverflowAlignment: OverflowBarAlignment.end,
+        actions: [
+          FilledButton(onPressed: () => Navigator.pop(c, 'pause'), child: Text(t('Pause my account'))),
+          TextButton(onPressed: () => Navigator.pop(c, 'delete'), child: Text(t('Delete permanently'), style: const TextStyle(color: Color(0xFFA52A1F)))),
+          TextButton(onPressed: () => Navigator.pop(c, 'cancel'), child: Text(t('Cancel'))),
+        ],
+      ),
+    );
+    if (choice == 'pause') {
+      try {
+        await Api.pauseAccount();
+      } catch (e) {
+        return msg('$e');
+      }
+      await signOutEverywhere();
+      return;
+    }
+    if (choice != 'delete') return;
+    // Step 3: final confirmation.
     final ok = await showDialog<bool>(
       context: context,
       builder: (c) => AlertDialog(
-        title: Text('Delete my account?'),
-        content: Text('This removes your profile and program memberships for good.'),
+        title: Text(t('Delete permanently?')),
+        content: Text(t('This erases your profile, memberships, attendance and Sadhana cards for good. We keep nothing, and it cannot be undone.')),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(c, false), child: Text('Cancel')),
-          TextButton(onPressed: () => Navigator.pop(c, true), child: Text('Delete', style: TextStyle(color: Color(0xFFA52A1F)))),
+          TextButton(onPressed: () => Navigator.pop(c, false), child: Text(t('Cancel'))),
+          TextButton(onPressed: () => Navigator.pop(c, true), child: Text(t('Delete permanently'), style: const TextStyle(color: Color(0xFFA52A1F)))),
         ],
       ),
     );

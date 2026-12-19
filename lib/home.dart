@@ -67,12 +67,22 @@ class Seg {
 }
 
 // The segment that is on now, or starts within 15 minutes (India time).
+// When item i ends: when the next item with a later start begins, or after its own length (45 minutes unless told).
+int segEnd(List<Map<String, dynamic>> items, int i) {
+  final st = _m(items[i]['start_time'].toString());
+  for (var j = i + 1; j < items.length; j++) {
+    final s2 = _m(items[j]['start_time'].toString());
+    if (s2 > st) return s2;
+  }
+  return st + (((items[i]['mins'] as num?)?.toInt()) ?? 45);
+}
+
 Seg? activeSeg(List<Map<String, dynamic>> items) {
   final now = nowIn(330);
   final nm = now.hour * 60 + now.minute;
   for (var i = 0; i < items.length; i++) {
     final st = _m(items[i]['start_time'].toString());
-    final en = i + 1 < items.length ? _m(items[i + 1]['start_time'].toString()) : st + 45;
+    final en = segEnd(items, i);
     if (nm >= st && nm < en) return Seg(i, true, 0);
     if (nm < st && st - nm <= 15) return Seg(i, false, st - nm);
   }
@@ -174,27 +184,23 @@ class _HomeTabState extends State<HomeTab> {
         }
       },
       child: ListView(physics: const AlwaysScrollableScrollPhysics(), padding: const EdgeInsets.fromLTRB(20, 12, 20, 24), children: [
-        Row(children: [
-          Expanded(child: Text(t('Hare Krishna'), style: heading(21))),
+        Row(mainAxisAlignment: MainAxisAlignment.end, children: [
           LangButton(),
           const SizedBox(width: 8),
           BellButton(),
           const SizedBox(width: 8),
           const SettingsButton(),
         ]),
-        Transform.translate(
-          offset: const Offset(0, -8),
-          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            if (name.isNotEmpty)
-              FittedBox(
-                fit: BoxFit.scaleDown,
-                alignment: Alignment.centerLeft,
-                child: Text(name, maxLines: 1, style: heading(20)),
-              ),
-            Text('${t(greeting())} · ${todayLabel()}', style: TextStyle(fontSize: 14, color: muted)),
-          ]),
-        ),
-        const SizedBox(height: 4),
+        const SizedBox(height: 6),
+        Text(t('Hare Krishna'), style: heading(21)),
+        if (name.isNotEmpty)
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: Alignment.centerLeft,
+            child: Text(name, maxLines: 1, style: heading(20)),
+          ),
+        Text('${t(greeting())} · ${todayLabel()}', style: TextStyle(fontSize: 14, color: muted)),
+        const SizedBox(height: 10),
         OwnCelebration(user: widget.user),
         AnnouncementBox(future: _ann),
         const SizedBox(height: 12),
@@ -231,7 +237,7 @@ class _HomeTabState extends State<HomeTab> {
                 );
             final open = list.where((p) => p['visibility'] != 'private').toList();
             final invited = list.where((p) => p['visibility'] == 'private').toList();
-            Widget head(String s) => Padding(padding: const EdgeInsets.only(top: 4, bottom: 8), child: Text(t(s), style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 16)));
+            Widget head(String s) => Padding(padding: const EdgeInsets.only(top: 4, bottom: 8), child: Text(t(s), style: TextStyle(fontWeight: FontWeight.w700, fontSize: 17, color: titleInk)));
             return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               if (open.isNotEmpty) head('Programs open for all'),
               for (final p in open) cardFor(p),
@@ -367,21 +373,9 @@ class Mantra extends StatelessWidget {
 }
 
 // ---------- Your own birthday / anniversary ----------
-class OwnCelebration extends StatefulWidget {
+class OwnCelebration extends StatelessWidget {
   final Map<String, dynamic> user;
   const OwnCelebration({super.key, required this.user});
-  @override
-  State<OwnCelebration> createState() => _OwnCelebrationState();
-}
-
-class _OwnCelebrationState extends State<OwnCelebration> with SingleTickerProviderStateMixin {
-  late final AnimationController _ac = AnimationController(vsync: this, duration: const Duration(milliseconds: 1400))..repeat(reverse: true);
-
-  @override
-  void dispose() {
-    _ac.dispose();
-    super.dispose();
-  }
 
   bool _today(dynamic v) {
     final d = DateTime.tryParse((v ?? '').toString());
@@ -390,72 +384,27 @@ class _OwnCelebrationState extends State<OwnCelebration> with SingleTickerProvid
     return d.month == n.month && d.day == n.day;
   }
 
-  Widget _card(String emoji, String title, String sub, String msg, String who, List<String> sparks) {
-    final end = Color.lerp(navy, marigold, 0.5) ?? navy;
-    return Container(
-      width: double.infinity,
-      margin: const EdgeInsets.only(bottom: 12),
-      padding: const EdgeInsets.fromLTRB(16, 16, 16, 16),
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(20),
-        gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [navy, end]),
-      ),
-      child: Stack(children: [
-        for (var i = 0; i < sparks.length; i++)
-          Positioned.fill(
-            child: AnimatedBuilder(
-              animation: _ac,
-              builder: (c, child) => Align(
-                alignment: Alignment(-0.9 + 1.8 * i / (sparks.length - 1 == 0 ? 1 : sparks.length - 1), -1.0 + 0.25 * ((_ac.value + i * 0.37) % 1.0)),
-                child: child,
-              ),
-              child: Opacity(opacity: 0.9, child: Text(sparks[i], style: const TextStyle(fontSize: 18))),
-            ),
+  Widget _card(String asset, String who) => Container(
+        width: double.infinity,
+        margin: const EdgeInsets.only(bottom: 12),
+        decoration: BoxDecoration(color: surface, borderRadius: BorderRadius.circular(18)),
+        clipBehavior: Clip.antiAlias,
+        child: Column(children: [
+          Image.asset(asset, width: double.infinity, fit: BoxFit.fitWidth),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+            child: Text('${t('Hare Krishna')} $who 🙏', textAlign: TextAlign.center, style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: titleInk)),
           ),
-        Padding(
-          padding: const EdgeInsets.only(top: 14),
-          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Row(children: [
-              AnimatedBuilder(
-                animation: _ac,
-                builder: (c, child) => Transform.translate(offset: Offset(0, -6 * _ac.value), child: child),
-                child: Container(
-                  width: 70,
-                  height: 70,
-                  alignment: Alignment.center,
-                  decoration: BoxDecoration(shape: BoxShape.circle, color: marigold),
-                  child: Text(emoji, style: const TextStyle(fontSize: 38)),
-                ),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerLeft, child: Text(title, maxLines: 1, style: heading(26).copyWith(color: Colors.white))),
-                  FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerLeft, child: Text(who, maxLines: 1, style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: marigold))),
-                  FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerLeft, child: Text(sub, maxLines: 1, style: const TextStyle(fontSize: 14, color: Colors.white))),
-                ]),
-              ),
-            ]),
-            const SizedBox(height: 10),
-            Text(msg, style: const TextStyle(fontSize: 14, color: Color(0xFFEFF1FA), height: 1.35)),
-          ]),
-        ),
-      ]),
-    );
-  }
+        ]),
+      );
 
   @override
   Widget build(BuildContext context) {
-    final u = widget.user;
-    final who = addressName(u);
-    final out = <Widget>[];
-    if (_today(u['dob'])) {
-      out.add(_card('🎂', t('Happy Birthday!'), t('Today is your special day'), t('May Lord Krishna shower His blessings on you today and always. May your devotional journey grow stronger every day.'), who, const ['🎉', '🎈', '✨', '🎁', '🎊']));
-    }
-    if (_today(u['anniversary'])) {
-      out.add(_card('💞', t('Happy Anniversary!'), t('Celebrating your journey together'), t('May Radha Krishna bless your family with love, harmony and devotion. May your home always echo with the holy names.'), who, const ['💐', '✨', '🪔', '💞', '🎊']));
-    }
-    return Column(children: out);
+    final who = addressName(user);
+    return Column(children: [
+      if (_today(user['dob'])) _card('assets/cards/birthday.jpg', who),
+      if (_today(user['anniversary'])) _card('assets/cards/anniversary.jpg', who),
+    ]);
   }
 }
 
@@ -505,19 +454,11 @@ class _ProgramCardState extends State<ProgramCard> {
   }
 
   Future<void> _leave() async {
-    final ok = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        content: Text('${t('Leave')} ${widget.p['name']}? ${t('Your history is kept for a year in case you come back.')}'),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(t('Cancel'))),
-          TextButton(onPressed: () => Navigator.pop(ctx, true), child: Text(t('Leave program'))),
-        ],
-      ),
-    );
-    if (ok != true) return;
+    final reason = await askReason(context, '${t('Leave')} ${widget.p['name']}?', t('Your history is kept for a year in case you come back.'), t('Leave program'));
+    if (reason == null) return;
     try {
-      await Api.leaveProgram(id);
+      await Api.leaveProgram(id, reason: reason);
+      if (mounted) toast(context, '${t('You left')} ${widget.p['name']}');
       widget.onChanged();
     } catch (e) {
       if (mounted) toast(context, '$e');
@@ -572,7 +513,7 @@ class _ProgramCardState extends State<ProgramCard> {
       for (var i = 0; i < items.length; i++)
         Builder(builder: (c) {
           final st = _m(items[i]['start_time'].toString());
-          final en = i + 1 < items.length ? _m(items[i + 1]['start_time'].toString()) : st + 45;
+          final en = segEnd(items, i);
           final live = nm >= st && nm < en;
           final done = nm >= en;
           final hi = act != null && act.idx == i;
@@ -581,8 +522,14 @@ class _ProgramCardState extends State<ProgramCard> {
             decoration: BoxDecoration(border: i == items.length - 1 ? null : Border(bottom: BorderSide(color: hairline))),
             child: Row(children: [
               Expanded(
-                child: Text('${_clk(items[i]['start_time'].toString())}  ${t(items[i]['segment'].toString())}',
-                    style: TextStyle(fontSize: 14.5, fontWeight: hi ? FontWeight.w700 : FontWeight.w400)),
+                child: Text.rich(
+                  TextSpan(children: [
+                    TextSpan(text: '${_clk(items[i]['start_time'].toString())}  '),
+                    TextSpan(text: t(items[i]['segment'].toString()), style: TextStyle(fontWeight: (hi || items[i]['segment'].toString().startsWith('Hosting')) ? FontWeight.w700 : FontWeight.w400)),
+                    if ((items[i]['taker'] ?? '').toString().isNotEmpty) TextSpan(text: ' · ${items[i]['taker']}', style: TextStyle(color: muted, fontSize: 13.5)),
+                  ]),
+                  style: const TextStyle(fontSize: 14.5),
+                ),
               ),
               Text(live ? t('Now') : done ? t('Done') : t('Upcoming'),
                   style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w700, color: live ? const Color(0xFF8A5A00) : done ? const Color(0xFF1E6B45) : muted)),
@@ -618,8 +565,25 @@ class _ProgramCardState extends State<ProgramCard> {
     );
   }
 
+  String get _desc {
+    final hi = (widget.p['description_hi'] ?? '').toString();
+    final en = (widget.p['description'] ?? '').toString();
+    return lang.value == 'hi' && hi.isNotEmpty ? hi : en;
+  }
+
+  String get _roleLabel {
+    final r = (widget.p['role'] ?? '').toString();
+    if (!approved) return '';
+    if (r == 'manager') return t('Program Manager');
+    if (r == 'caretaker') return t('Caretaker');
+    return t('Learner');
+  }
+
   Widget _statusLine() {
-    if (approved) return Text(t('Joined'), style: const TextStyle(color: Color(0xFF1E6B45), fontSize: 13, fontWeight: FontWeight.w700));
+    if (approved) {
+      final cn = (widget.p['caretaker_name'] ?? '').toString();
+      return Text('${t('Joined')} · $_roleLabel${cn.isNotEmpty ? ' · ${t('Your caretaker')}: $cn' : ''}', style: const TextStyle(color: Color(0xFF1E6B45), fontSize: 13, fontWeight: FontWeight.w700));
+    }
     if (status == 'pending') return Text(t('Awaiting approval'), style: const TextStyle(color: Color(0xFF8A5A00), fontSize: 13, fontWeight: FontWeight.w700));
     if (status == 'declined') return Text(t('Request declined'), style: TextStyle(color: muted, fontSize: 13));
     return Text(t(widget.p['visibility'] == 'private' ? 'By invitation' : 'Open to join'), style: TextStyle(color: muted, fontSize: 13));
@@ -644,11 +608,12 @@ class _ProgramCardState extends State<ProgramCard> {
         );
     if (canOpen) {
       return Row(children: [
-        small(t('Open'), () {
-          Navigator.of(context).push(MaterialPageRoute(builder: (_) => ProgramPage(id: id, name: widget.p['name'].toString(), canManage: manages)));
-        }, filled: true),
         if (manages) small(t('Announce'), () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => AnnouncementForm(programId: id)))),
         small(t('Invite'), _invite),
+        small(t('Open'), () async {
+          await Navigator.of(context).push(MaterialPageRoute(builder: (_) => ProgramPage(id: id, name: widget.p['name'].toString(), canManage: manages)));
+          widget.onChanged();
+        }, filled: true),
       ]);
     }
     if (status == 'pending') {
@@ -726,6 +691,7 @@ class _ProgramCardState extends State<ProgramCard> {
               Expanded(
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                   Text(widget.p['name'].toString(), style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700)),
+                  if (_desc.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 2, bottom: 3), child: Text(_desc, style: TextStyle(fontSize: 13, color: muted, height: 1.25))),
                   _statusLine(),
                 ]),
               ),
@@ -816,11 +782,11 @@ class _ProgramCardState extends State<ProgramCard> {
                 ),
               if (approved)
                 Align(
-                  alignment: Alignment.centerLeft,
+                  alignment: Alignment.centerRight,
                   child: TextButton(
-                    style: TextButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 4), minimumSize: const Size(0, 34)),
+                    style: TextButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 8), minimumSize: const Size(0, 36)),
                     onPressed: _leave,
-                    child: Text(t('Leave program'), style: TextStyle(color: muted, fontSize: 13.5)),
+                    child: Text(t('Leave program'), style: TextStyle(fontWeight: FontWeight.w700, color: titleInk, fontSize: 14.5)),
                   ),
                 ),
             ]),

@@ -491,6 +491,8 @@ class NewProgramScreen extends StatefulWidget {
 class _NewProgramScreenState extends State<NewProgramScreen> {
   final name = TextEditingController();
   final nameHi = TextEditingController();
+  final desc = TextEditingController();
+  final descHi = TextEditingController();
   String visibility = 'private';
   bool busy = false;
 
@@ -498,6 +500,8 @@ class _NewProgramScreenState extends State<NewProgramScreen> {
   void dispose() {
     name.dispose();
     nameHi.dispose();
+    desc.dispose();
+    descHi.dispose();
     super.dispose();
   }
 
@@ -505,7 +509,7 @@ class _NewProgramScreenState extends State<NewProgramScreen> {
     if (name.text.trim().length < 3) return toast(context, t('Please enter the program name.'));
     setState(() => busy = true);
     try {
-      await Api.createProgram({'name': name.text.trim(), 'name_hi': nameHi.text.trim(), 'visibility': visibility});
+      await Api.createProgram({'name': name.text.trim(), 'name_hi': nameHi.text.trim(), 'visibility': visibility, 'description': desc.text.trim(), 'description_hi': descHi.text.trim()});
       if (!mounted) return;
       toast(context, t('Program created. Add its manager from the Participants tab.'));
       Navigator.pop(context);
@@ -524,12 +528,98 @@ class _NewProgramScreenState extends State<NewProgramScreen> {
       body: ListView(padding: const EdgeInsets.all(20), children: [
         TextField(controller: name, maxLength: 120, textCapitalization: TextCapitalization.words, decoration: InputDecoration(labelText: '${t('Program name')} *')),
         TextField(controller: nameHi, maxLength: 120, decoration: InputDecoration(labelText: t('Name in Hindi (optional)'))),
+        TextField(controller: desc, maxLength: 200, maxLines: 2, decoration: InputDecoration(labelText: t('Short description in English (max 200 characters)'))),
+        TextField(controller: descHi, maxLength: 200, maxLines: 2, decoration: InputDecoration(labelText: t('Short description in Hindi (max 200 characters)'))),
         const SizedBox(height: 8),
         RadioListTile<String>(contentPadding: EdgeInsets.zero, value: 'public', groupValue: visibility, onChanged: (v) => setState(() => visibility = v!), title: Text(t('Open for all')), subtitle: Text(t('Everyone can see it and ask to join.'))),
         RadioListTile<String>(contentPadding: EdgeInsets.zero, value: 'private', groupValue: visibility, onChanged: (v) => setState(() => visibility = v!), title: Text(t('By invitation')), subtitle: Text(t('Only people with an invite code or link can see it.'))),
         const SizedBox(height: 12),
         SizedBox(height: 50, child: FilledButton(onPressed: busy ? null : _save, child: Text(busy ? '…' : t('Create program'), style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700)))),
       ]),
+    );
+  }
+}
+
+
+// Program Managers and Admins: change a program's description (and, for Admins, its name).
+class EditProgramScreen extends StatefulWidget {
+  final int programId;
+  const EditProgramScreen({super.key, required this.programId});
+  @override
+  State<EditProgramScreen> createState() => _EditProgramScreenState();
+}
+
+class _EditProgramScreenState extends State<EditProgramScreen> {
+  final name = TextEditingController();
+  final nameHi = TextEditingController();
+  final desc = TextEditingController();
+  final descHi = TextEditingController();
+  bool loaded = false;
+  bool busy = false;
+  String? error;
+
+  @override
+  void initState() {
+    super.initState();
+    Api.homePrograms().then((r) {
+      final p = (r['programs'] as List).cast<Map<String, dynamic>>().firstWhere((x) => x['id'] == widget.programId, orElse: () => <String, dynamic>{});
+      name.text = (p['name'] ?? '').toString();
+      nameHi.text = (p['name_hi'] ?? '').toString();
+      desc.text = (p['description'] ?? '').toString();
+      descHi.text = (p['description_hi'] ?? '').toString();
+      if (mounted) setState(() => loaded = true);
+    }).catchError((e) {
+      if (mounted) setState(() => error = '$e');
+    });
+  }
+
+  @override
+  void dispose() {
+    name.dispose();
+    nameHi.dispose();
+    desc.dispose();
+    descHi.dispose();
+    super.dispose();
+  }
+
+  Future<void> _save() async {
+    setState(() => busy = true);
+    try {
+      await Api.updateProgramDetails(widget.programId, {
+        if (isStaff) 'name': name.text.trim(),
+        if (isStaff) 'name_hi': nameHi.text.trim(),
+        'description': desc.text.trim(),
+        'description_hi': descHi.text.trim(),
+      });
+      if (!mounted) return;
+      toast(context, t('Saved'));
+      Navigator.pop(context);
+    } catch (e) {
+      if (mounted) {
+        setState(() => busy = false);
+        toast(context, '$e');
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(title: Text(t('Edit details')), backgroundColor: ground),
+      body: error != null
+          ? Padding(padding: const EdgeInsets.all(20), child: ErrorCard(error!))
+          : !loaded
+              ? const Center(child: CircularProgressIndicator())
+              : ListView(padding: const EdgeInsets.all(20), children: [
+                  if (isStaff) ...[
+                    TextField(controller: name, maxLength: 120, decoration: InputDecoration(labelText: t('Program name'))),
+                    TextField(controller: nameHi, maxLength: 120, decoration: InputDecoration(labelText: t('Name in Hindi (optional)'))),
+                  ],
+                  TextField(controller: desc, maxLength: 200, maxLines: 2, decoration: InputDecoration(labelText: t('Short description in English (max 200 characters)'))),
+                  TextField(controller: descHi, maxLength: 200, maxLines: 2, decoration: InputDecoration(labelText: t('Short description in Hindi (max 200 characters)'))),
+                  const SizedBox(height: 12),
+                  SizedBox(height: 50, child: FilledButton(onPressed: busy ? null : _save, child: Text(busy ? '…' : t('Save'), style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700)))),
+                ]),
     );
   }
 }

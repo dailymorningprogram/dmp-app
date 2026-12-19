@@ -186,7 +186,8 @@ class _ScheduleEditorState extends State<ScheduleEditor> {
   Future<void> useDefault() async {
     try {
       final res = await Api.template(widget.programId);
-      final items = (res['items'] as List).cast<Map<String, dynamic>>();
+      final dow = day.weekday % 7; // 0 = Sunday, as on the server
+      final items = (res['items'] as List).cast<Map<String, dynamic>>().where((i) => i['days'] == null || (i['days'] as List).isEmpty || (i['days'] as List).contains(dow)).toList();
       if (items.isEmpty) return msg('No default plan has been set yet. Use "Default daily plan" on the program page.');
       setState(() {
         fill(items);
@@ -280,9 +281,9 @@ class _ScheduleEditorState extends State<ScheduleEditor> {
                 ),
                 const SizedBox(height: 8),
                 Wrap(spacing: 8, runSpacing: 8, children: [
-                  OutlinedButton(onPressed: copyFromDay, child: const Text('Copy from a day')),
-                  OutlinedButton(onPressed: useDefault, child: const Text('Use default plan')),
-                  OutlinedButton(onPressed: copyToOthers, child: const Text('Copy to other days')),
+                  OutlinedButton(onPressed: copyFromDay, child: Text(t('Copy from'))),
+                  OutlinedButton(onPressed: useDefault, child: Text(t('Use default plan'))),
+                  OutlinedButton(onPressed: copyToOthers, child: Text(t('Copy to'))),
                 ]),
                 if (fromDefault)
                   Padding(
